@@ -1,14 +1,10 @@
 # reelbot
 
-Makes 3 original animated reels a day and posts them to Instagram and YouTube Shorts, on free tools only.
+Makes original animated reels and posts them to Instagram and YouTube Shorts by itself, on free tools only.
 
-| Slot | Approx. time (IST) | Content |
-|---|---|---|
-| `epic` | 11:47 | Ramayana, Mahabharata, world mythology |
-| `trending` | 16:47 | Facts about a film, anime, game or series people are reading about now |
-| `story` | 19:47 | True stories behind books, inventions and history |
+It posts 20 reels a day, rotating through 7 types: `epic`, `trending`, `story`, `ai`, `frontend`, `backend`, `devops`. Four runs a day (about 06:17, 10:47, 15:17 and 19:47 IST) each make 5 reels and space them about 54 minutes apart in Buffer.
 
-Each run: pick an unused topic, read its Wikipedia article, write the script (Gemini), narrate it (Kokoro), animate, add music and captions, post.
+Each reel: pick an unused topic, read its Wikipedia article, write the script (Gemini), narrate it (Kokoro), animate, add music and captions, schedule.
 
 ## Setup
 
@@ -35,15 +31,18 @@ Each run: pick an unused topic, read its Wikipedia article, write the script (Ge
 
 If one platform fails, the other still posts. If Buffer says a channel needs refreshing, reconnect it there.
 
-**YouTube limit:** Buffer's free plan allows 1 Short per 24 hours, so `epic` goes to YouTube and all 3 go to Instagram. If a run starts a little early, the Short is scheduled for when the limit clears. To send a different reel, change which slot has `youtube = true` in `config.toml`. On a paid Buffer plan, set it for every slot and set `hours_between_posts = 0`.
+**YouTube limit:** Buffer's free plan allows 1 Short per 24 hours, so one complete `story` reel a day goes to YouTube and all reels go to Instagram. Epic episodes stay off YouTube because at 1 a day it would miss parts. To send a different reel, change which slot has `youtube = true` in `config.toml`. On a paid Buffer plan, set it for every slot and set `hours_between_posts = 0`.
 
 ## Changing things
 
+- **How many reels:** `reels_per_run` in `config.toml`. 4 runs a day, so 5 = 20 a day, 2 = 8, 1 = 4. More than 5 does not fit Buffer's free queue of 10 waiting posts.
+- **Epic series:** `epic` tells one story part by part, then starts the next name in `series` in `config.toml`. Add names, or reorder them, any time. Progress is kept in `data/history.json`. To go back to single stories, delete the `series` line.
+- **Types:** each `[slots.name]` block in `config.toml` is one type. Delete a block to stop it. For a new one, copy a block and add its name to `options` in `reels.yml`.
 - Language: `auto` in `config.toml` uses Hindi for Indian topics and English for the rest. Set `"hi"` or `"en"` to force one.
 - Voices and topics: `config.toml`.
 - Hashtags: 5 per reel (Instagram's limit): 3 about the topic, led by a trending search when it truly matches, plus 2 `popular_tags` from `config.toml`.
-- Posting times: `.github/workflows/reels.yml`, in UTC. If you change a time, change the matching line under `SLOT` too.
-- GitHub emails you if a run fails. To stop posting, set `AUTO_PUBLISH` to `false`.
+- Run times: `.github/workflows/reels.yml`, in UTC. Keep them 4.5 hours apart, or change `RUN_WINDOW` in `main.py` too.
+- `data/history.json` lists every reel with its link, or the reason it failed. GitHub emails you if a run has a problem. To stop posting, set `AUTO_PUBLISH` to `false`.
 
 ## Run on your own computer
 

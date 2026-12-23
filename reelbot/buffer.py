@@ -26,7 +26,8 @@ CREATE = """mutation($input: CreatePostInput!) {
     ... on MutationError { message }
   }
 }"""
-STATUS = "query($input: PostInput!) { post(input: $input) { status externalLink error { message } } }"
+POST_FIELDS = "status externalLink error { message }"
+STATUS = f"query($input: PostInput!) {{ post(input: $input) {{ {POST_FIELDS} }} }}"
 
 
 def instagram_metadata() -> dict:
@@ -42,6 +43,7 @@ def youtube_metadata(script: Script, category: str) -> dict:
 class Buffer:
     def __init__(self, key: str) -> None:
         self._auth = {"Authorization": f"Bearer {key}"}
+        self._channels: list[tuple[str, str, str, str]] | None = None  # looked up once per run to save requests
 
     @classmethod
     def from_env(cls) -> Buffer | None:
@@ -56,10 +58,11 @@ class Buffer:
         return body["data"]
 
     def _channel(self, service: str) -> tuple[str, str]:
-        found = [(org["id"], channel["id"], channel["name"])
-                 for org in self._query(ORGANIZATIONS)["account"]["organizations"]
-                 for channel in self._query(CHANNELS, {"input": {"organizationId": org["id"]}})["channels"]
-                 if channel["service"] == service]
+        if self._channels is None:
+            self._channels = [(channel["service"], org["id"], channel["id"], channel["name"])
+                              for org in self._query(ORGANIZATIONS)["account"]["organizations"]
+                              for channel in self._query(CHANNELS, {"input": {"organizationId": org["id"]}})["channels"]]
+        found = [channel[1:] for channel in self._channels if channel[0] == service]
         if len(found) != 1:
             raise ApiError(f"Buffer must have exactly one {service} channel connected; found {len(found)}")
         log.info("%s channel: %s", service, found[0][2])
@@ -94,9 +97,20 @@ class Buffer:
             return result["post"]["id"]
         return self._wait(service, result["post"]["id"])
 
+    def outcomes(self, post_ids: list[str]) -> dict[str, tuple[str, str | None, str | None]]:
+        """Status, link and error of many posts in a single request."""
+        if not post_ids:
+            return {}
+        names = {f"p{i}": post_id for i, post_id in enumerate(post_ids)}
+        query = "query(" + ", ".join(f"${n}: PostInput!" for n in names) + ") { " + " ".join(
+            f"{n}: post(input: ${n}) {{ {POST_FIELDS} }}" for n in names) + " }"
+        data = self._query(query, {n: {"id": post_id} for n, post_id in names.items()})
+        return {post_id: (data[n]["status"], data[n].get("externalLink"), (data[n].get("error") or {}).get("message"))
+                for n, post_id in names.items() if data.get(n)}
+
     def _wait(self, service: str, post_id: str) -> str:
-        for _ in range(20):
-            time.sleep(30)
+        for _ in range(8):
+            time.sleep(60)
             post = self._query(STATUS, {"input": {"id": post_id}})["post"]
             if post["status"] == "sent":
                 log.info("Published to %s: %s", service, post.get("externalLink"))

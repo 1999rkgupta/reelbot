@@ -12,11 +12,12 @@ from PIL import Image
 import main
 from reelbot import art, buffer, http, images, render, writer
 from reelbot.history import History
-from reelbot.models import BACKDROPS, MOODS, SUBJECTS, Scene, Script, unique_tags
+from reelbot.models import ART, BACKDROPS, MOODS, SUBJECTS, Scene, Script, unique_tags
 
 ROOT = Path(__file__).parent.parent
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text("utf-8"))
 BANK = ROOT / "content" / "bank.json"
+SINGLE = {k: v for k, v in CONFIG["slots"]["epic"].items() if k != "series"}  # epic slot without episodes
 
 
 def scene(**kw):
@@ -25,7 +26,7 @@ def scene(**kw):
 
 def test_bank_is_valid_and_covers_every_slot():
     items = json.loads(BANK.read_text("utf-8"))
-    assert {i["slot"] for i in items} == set(CONFIG["slots"])
+    assert {i["slot"] for i in items} <= set(CONFIG["slots"])
     for item in items:
         Script.model_validate(item)
 
@@ -67,7 +68,7 @@ def test_generated_script_uses_source_and_skips_used_topics(monkeypatch, tmp_pat
     monkeypatch.setattr(writer, "request_json", fake)
     monkeypatch.setattr(writer, "request_text", lambda *a, **k:
                         "<rss><channel><title>x</title><item><title>हनुमान movie</title></item></channel></rss>")
-    script = writer.write_script("epic", CONFIG["slots"]["epic"], CONFIG, history, BANK)
+    script = writer.write_script("epic", SINGLE, CONFIG, history, BANK)
     assert script.language == "hi" and "Devanagari" in prompts[-1]
     assert script.topic == "Fresh" and script.hashtags == ["ab", "c", "Mythology", "IndianMythology"] and "हनुमान movie" in prompts[-1] and "fact fact" in prompts[-1]
 
@@ -75,10 +76,10 @@ def test_generated_script_uses_source_and_skips_used_topics(monkeypatch, tmp_pat
 def test_falls_back_to_bank_then_fails_clearly(monkeypatch, tmp_path):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     history = History(tmp_path / "h.json")
-    first = writer.write_script("epic", CONFIG["slots"]["epic"], CONFIG, history, BANK)
+    first = writer.write_script("epic", SINGLE, CONFIG, history, BANK)
     history.add(first.topic, "epic", {})
     with pytest.raises(RuntimeError, match="no unused starter"):
-        writer.write_script("epic", CONFIG["slots"]["epic"], CONFIG, history, BANK)
+        writer.write_script("epic", SINGLE, CONFIG, history, BANK)
 
 
 def test_ai_images_used_and_all_or_nothing(monkeypatch, tmp_path):
@@ -131,7 +132,7 @@ def test_trend_failure_is_not_fatal(monkeypatch, reply):
 def test_bank_follows_language_setting(monkeypatch, tmp_path, setting, expected):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     config = {**CONFIG, "channel": {**CONFIG["channel"], "language": setting}}
-    make = lambda: writer.write_script("epic", CONFIG["slots"]["epic"], config, History(tmp_path / "h.json"), BANK)
+    make = lambda: writer.write_script("epic", SINGLE, config, History(tmp_path / "h.json"), BANK)
     if expected:
         assert make().language == expected
     else:
@@ -202,20 +203,17 @@ def test_instagram_goes_to_its_own_channel_as_a_reel(monkeypatch, tmp_path):
     video = tmp_path / "v.mp4"
     video.write_bytes(b"1")
     calls = fake_buffer(monkeypatch)
-    monkeypatch.setenv("BUFFER_API_KEY", "b")
-    assert main.destinations(CONFIG["slots"]["epic"], None)["instagram"](video, make_script()) == "https://yt/1"
+    assert main.destinations(buffer.Buffer("b"), CONFIG["slots"]["epic"], None, None)["instagram"](video, make_script()) == "https://yt/1"
     post = next(kw for _, kw in calls if "createPost" in kw.get("json", {}).get("query", ""))["json"]["variables"]["input"]
     assert post["channelId"] == "c-instagram"
     assert post["metadata"] == {"instagram": {"type": "reel", "shouldShareToFeed": True, "isAiGenerated": True}}
 
 
-def test_destinations_follow_key_and_youtube_time(monkeypatch):
+def test_destinations_follow_key_and_youtube_time():
     slot, now = CONFIG["slots"]["epic"], datetime.now(timezone.utc)
-    monkeypatch.setenv("BUFFER_API_KEY", "b")
-    assert set(main.destinations(slot, now)) == {"instagram", "youtube"}
-    assert set(main.destinations(slot, None)) == {"instagram"}
-    monkeypatch.delenv("BUFFER_API_KEY")
-    assert main.destinations(slot, now) == {}
+    assert set(main.destinations(buffer.Buffer("b"), slot, None, now)) == {"instagram", "youtube"}
+    assert set(main.destinations(buffer.Buffer("b"), slot, None, None)) == {"instagram"}
+    assert main.destinations(None, slot, None, now) == {}
 
 
 def test_youtube_waits_for_rolling_limit(tmp_path):
@@ -239,21 +237,209 @@ def test_early_short_is_scheduled_not_sent(monkeypatch, tmp_path):
     assert post["mode"] == "customScheduled" and datetime.fromisoformat(post["dueAt"]) == due.replace(microsecond=0)
 
 
-def test_whole_run_records_the_short(monkeypatch, tmp_path):
-    """Three runs in one day on the old config, where every slot asks for YouTube, post one Short and three reels."""
-    monkeypatch.setenv("BUFFER_API_KEY", "b")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.setattr(main, "ROOT", tmp_path)
-    (tmp_path / "content").mkdir()
-    (tmp_path / "content" / "bank.json").write_bytes(BANK.read_bytes())
-    (tmp_path / "out").mkdir()
-    text = (ROOT / "config.toml").read_text("utf-8").replace("youtube = false", "youtube = true")
-    (tmp_path / "config.toml").write_text(text.replace("[youtube]\nhours_between_posts = 24", "[unused]\nx = 1"), "utf-8")
-    monkeypatch.setattr(main, "narrate", lambda *a: [])
-    monkeypatch.setattr(main, "render", lambda *a: a[-1].write_bytes(b"1") or 1.0)
-    fake_buffer(monkeypatch, statuses=["sent"] * 9)
-    for slot in ("epic", "trending", "story"):
-        monkeypatch.setattr("sys.argv", ["main.py", slot, "--publish"])
+def test_config_is_complete():
+    assert set(CONFIG["slots"]) >= {"ai", "frontend", "backend", "devops"}
+    for slot in CONFIG["slots"].values():
+        assert set(slot) - {"series"} == {"brief", "trending", "art", "popular_tags", "youtube", "youtube_category"}
+        assert set(ART[slot["art"]][1]) <= set(SUBJECTS) and set(ART[slot["art"]][0]) <= set(BACKDROPS)
+    workflow = (ROOT / ".github" / "workflows" / "reels.yml").read_text("utf-8")
+    assert f"options: [mix, {', '.join(CONFIG['slots'])}]" in workflow
+
+
+class FakeWorld:
+    """Runs main() for real apart from the network, voice and video encoding, and counts Buffer requests."""
+
+    def __init__(self, monkeypatch, root):
+        self.root, self.requests, self.queue, self.statuses = root, 0, [], {}
+        monkeypatch.setenv("BUFFER_API_KEY", "b")
+        monkeypatch.setattr(main, "ROOT", root)
+        (root / "config.toml").write_bytes((ROOT / "config.toml").read_bytes())
+        (root / "out").mkdir()
+        self.now = datetime(2026, 12, 25, 0, 47, tzinfo=timezone.utc)
+        world = self
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return world.now
+
+        for module in (main, buffer):
+            monkeypatch.setattr(module, "datetime", Clock)
+        self.written = 0
+        monkeypatch.setattr(main, "write_script", self.script)
+        monkeypatch.setattr(main, "narrate", lambda *a: [])
+        monkeypatch.setattr(main, "render", lambda *a: a[-1].write_bytes(b"1") or 1.0)
+        monkeypatch.setattr(buffer, "request_json", self.api)
+        monkeypatch.setattr(buffer.time, "sleep", lambda _: None)
+        self.monkeypatch = monkeypatch
+
+    def script(self, name, *_):
+        self.written += 1
+        return make_script(topic=f"{name} {self.written}")
+
+    def api(self, method, url, **kw):
+        self.requests += 1
+        if url == buffer.UPLOADS:
+            return {"id": "asset"}
+        query, variables = kw["json"]["query"], kw["json"]["variables"]
+        if "organizations" in query:
+            return {"data": {"account": {"organizations": [{"id": "org"}]}}}
+        if "channels" in query:
+            return {"data": {"channels": [{"id": f"c-{s}", "name": s, "service": s} for s in ("instagram", "youtube")]}}
+        if "createPost" in query:
+            post_id = f"p{len(self.queue)}"
+            post = variables["input"]
+            self.queue.append((post["channelId"], datetime.fromisoformat(post["dueAt"]) if "dueAt" in post else self.now))
+            return {"data": {"createPost": {"post": {"id": post_id}}}}
+        return {"data": {name if len(variables) > 1 or name != "input" else "post": self.outcome(v["id"])
+                         for name, v in variables.items()}}
+
+    def outcome(self, post_id):
+        sent = self.queue[int(post_id[1:])][1] <= self.now
+        status = self.statuses.get(post_id, "sent" if sent else "scheduled")
+        return {"status": status, "externalLink": f"https://x/{post_id}", "error": {"message": "bad"} if status == "error" else None}
+
+    def run(self, *args):
+        self.monkeypatch.setattr("sys.argv", ["main.py", *args])
         main.main()
-    items = json.loads((tmp_path / "data" / "history.json").read_text("utf-8"))
-    assert [set(i["posts"]) for i in items] == [{"instagram", "youtube"}, {"instagram"}, {"instagram"}]
+
+    def history(self):
+        return json.loads((self.root / "data" / "history.json").read_text("utf-8"))
+
+
+def test_three_days_of_20_reels_stay_inside_the_free_limits(monkeypatch, tmp_path):
+    world = FakeWorld(monkeypatch, tmp_path)
+    start = world.now
+    for day in range(3):
+        for hours, late in ((0, 0), (4.5, 40), (9, 5), (13.5, 55)):  # GitHub often starts runs late
+            world.now = start + timedelta(days=day, hours=hours, minutes=late)
+            world.run("mix", "--publish", "--spread")
+    instagram = [due for channel, due in world.queue if channel == "c-instagram"]
+    youtube = [due for channel, due in world.queue if channel == "c-youtube"]
+    assert len(instagram) == 60 and min(b - a for a, b in zip(instagram, instagram[1:])) >= timedelta(minutes=50)
+    assert len(youtube) == 3 and min(b - a for a, b in zip(youtube, youtube[1:])) >= timedelta(hours=24)
+    assert world.requests * 10 < 2000  # three days, against 2,000 requests in 30 days for two channels
+    counts = [sum(i["slot"] == s for i in world.history()) for s in CONFIG["slots"]]
+    assert max(counts) - min(counts) <= 1
+    assert all(p.startswith("https://") for i in world.history()[:-10] for p in i["posts"].values())
+
+
+def test_failed_scheduled_post_is_reported_once(monkeypatch, tmp_path):
+    world = FakeWorld(monkeypatch, tmp_path)
+    world.run("mix", "--publish", "--spread")
+    world.statuses["p0"] = "error"
+    world.now += timedelta(hours=5)
+    with pytest.raises(SystemExit, match="bad"):
+        world.run("mix", "--publish", "--spread")
+    assert "failed: bad" in world.history()[0]["posts"].values()
+    world.now += timedelta(hours=5)
+    world.run("mix", "--publish", "--spread")
+
+
+def test_bad_reel_does_not_stop_the_batch(monkeypatch, tmp_path):
+    world = FakeWorld(monkeypatch, tmp_path)
+    write = main.write_script
+
+    def flaky(name, *rest):
+        if name == "story":
+            raise RuntimeError("no script")
+        return write(name, *rest)
+
+    monkeypatch.setattr(main, "write_script", flaky)
+    world.run("mix", "--publish", "--spread")
+    assert len(world.history()) == 4
+
+
+def test_manual_post_goes_out_now(monkeypatch, tmp_path):
+    world = FakeWorld(monkeypatch, tmp_path)
+    world.run("ai", "--publish")
+    assert world.queue == [("c-instagram", world.now)]
+    assert world.history()[0]["posts"] == {"instagram": "https://x/p0"} and "pending" not in world.history()[0]
+
+
+def test_reads_history_written_by_the_earlier_version(monkeypatch, tmp_path):
+    world = FakeWorld(monkeypatch, tmp_path)
+    (tmp_path / "data").mkdir()
+    old = {"topic": "Karna", "slot": "epic", "posts": {"youtube": "https://yt/1"}, "created": "2026-12-23T14:40:00+00:00",
+           "youtube_at": "2026-12-23T14:39:00+00:00"}
+    (tmp_path / "data" / "history.json").write_text(json.dumps([old]), "utf-8")
+    world.run("mix", "--publish", "--spread")
+    assert [i["slot"] for i in world.history()[1:]] == ["trending", "story", "ai", "frontend", "backend"]
+
+
+class FakeGemini:
+    def __init__(self, monkeypatch, episodes=6):
+        self.prompts, self.plans, self.episodes, self.missing = [], 0, episodes, set()
+        monkeypatch.setenv("GEMINI_API_KEY", "k")
+        monkeypatch.setattr(writer, "request_text", lambda *a, **k: "<rss/>")
+        monkeypatch.setattr(writer, "request_json", self.api)
+
+    def api(self, method, url, **kw):
+        if "wikipedia.org" in url:
+            title = kw["params"]["titles"]
+            return {"query": {"pages": [{"extract": "" if title in self.missing else f"about {title} " * 100}]}}
+        prompt = kw["json"]["contents"][0]["parts"][0]["text"]
+        self.prompts.append(prompt)
+        if prompt.startswith("Plan "):
+            self.plans += 1
+            answer = {"language": "hi", "wikipedia_title": "Whole", "episodes": [
+                {"title": f"E{i}", "summary": f"event {i}", "wikipedia_title": f"W{i}"} for i in range(1, self.episodes + 1)]}
+        elif prompt.startswith("Name "):
+            answer = {"name": "Gilgamesh"}
+        else:
+            answer = {"title": "T", "caption": "C", "hashtags": ["a", "b", "c"], "scenes": [scene()] * 6}
+        return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
+
+
+def next_episode(history, posts=None, slot=None):
+    script = writer.write_script("epic", slot or CONFIG["slots"]["epic"], CONFIG, history, BANK)
+    history.add(script.topic, "epic", {"instagram": "x"} if posts is None else posts, series=script.series)
+    return script
+
+
+def test_series_runs_in_order_then_moves_to_the_next_epic(monkeypatch, tmp_path):
+    gemini = FakeGemini(monkeypatch)
+    scripts = [next_episode(History(tmp_path / "h.json")) for _ in range(7)]  # reloaded each time, as on GitHub
+    assert [s.series["name"] for s in scripts] == ["Ramayana"] * 6 + ["Mahabharata"]
+    assert [s.series["episode"] for s in scripts] == [1, 2, 3, 4, 5, 6, 1]
+    assert gemini.plans == 2 and scripts[2].title == "भाग 3: T" and scripts[2].caption.startswith("Ramayana | भाग 3/6")
+    third = next(p for p in gemini.prompts if "part 3 of 6" in p)
+    assert "2. E2: event 2" in third and "event 4" in third and "about W3" in third
+    assert "final part" in next(p for p in gemini.prompts if "part 6 of 6" in p)
+    assert all(len(s.hashtags) == 5 for s in scripts)
+
+
+def test_test_runs_and_failed_posts_do_not_use_up_an_episode(monkeypatch, tmp_path):
+    FakeGemini(monkeypatch)
+    history = History(tmp_path / "h.json")
+    assert next_episode(history, posts={}).series["episode"] == 1
+    assert next_episode(history).series["episode"] == 1
+    assert next_episode(history, posts={"instagram": "failed: bad"}).series["episode"] == 2
+    assert next_episode(history).series["episode"] == 2
+    assert next_episode(history).series["episode"] == 3
+
+
+def test_series_list_end_and_missing_article(monkeypatch, tmp_path):
+    gemini = FakeGemini(monkeypatch)
+    gemini.missing.add("W2")
+    slot, history = {**CONFIG["slots"]["epic"], "series": ["Ramayana"]}, History(tmp_path / "h.json")
+    scripts = [next_episode(history, slot=slot) for _ in range(7)]
+    assert "about Whole" in next(p for p in gemini.prompts if "part 2 of 6" in p)
+    assert scripts[-1].series["name"] == "Gilgamesh"
+
+
+def test_gemini_outage_pauses_the_series(monkeypatch, tmp_path):
+    FakeGemini(monkeypatch)
+
+    def down(*a, **k):
+        raise http.ApiError("down")
+
+    monkeypatch.setattr(writer, "request_json", down)
+    with pytest.raises(RuntimeError, match="next episode waits"):
+        next_episode(History(tmp_path / "h.json"))
+
+
+def test_long_articles_are_cut_to_the_relevant_part():
+    text = "\n".join(["Unrelated paragraph about something else entirely. " * 6] * 100 + ["Jatayu fights Ravana in the sky. " * 6])
+    short = writer._relevant(text, "Jatayu fights Ravana")
+    assert "Jatayu" in short and len(short) < writer.SOURCE_LIMIT + 200

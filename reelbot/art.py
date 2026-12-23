@@ -162,6 +162,35 @@ def _shrine(c: cairo.Context, x: float, base: float, w: float, h: float) -> None
     polygon(c, [(x - w * .02, base - h * .94), (x, base - h * 1.04), (x + w * .02, base - h * .94)])
 
 
+def _circuit(c: cairo.Context, rng: random.Random, count: int, width: float) -> None:
+    """Circuit-board traces with right-angled turns and solder points."""
+    for _ in range(count):
+        x, y = rng.randrange(-PAD, W + PAD, 60), rng.randrange(-PAD, GROUND, 60)
+        points = [(x, y)]
+        for _ in range(rng.randint(2, 4)):
+            step = rng.choice((-1, 1)) * rng.randrange(60, 300, 60)
+            x, y = (x + step, y) if rng.random() < .5 else (x, y + step)
+            points.append((x, y))
+        stroke(c, points, width)
+        for end in (points[0], points[-1]):
+            disc(c, *end, width * 2.4)
+
+
+def _racks(c: cairo.Context, p: Palette, rng: random.Random, xs: Sequence[float], w: float, h: float, color: Color) -> None:
+    for x in xs:
+        c.set_source_rgb(*color)
+        c.rectangle(x, GROUND - h, w, h + 700)
+        c.fill()
+        for y in range(int(GROUND - h + 26), GROUND - 20, 44):
+            c.set_source_rgba(*p.ink, .55)
+            c.rectangle(x + 12, y, w - 24, 30)
+            c.fill()
+            for k in range(3):
+                if rng.random() < .7:
+                    c.set_source_rgba(*rng.choice((p.accent, p.light)), rng.uniform(.5, 1))
+                    disc(c, x + 28 + k * 18, y + 15, 4.5)
+
+
 def far_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurface:
     s, c = surface()
     c.set_source_rgba(*p.far, .92)
@@ -213,6 +242,11 @@ def far_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
             c.rectangle(-PAD, y, LW, 20)
             c.fill()
         glow(c, W / 2, 780, 800, p.light, .5)
+    elif backdrop == "circuit":
+        c.set_source_rgba(*p.accent, .16)
+        _circuit(c, rng, 46, 5)
+    elif backdrop == "datacenter":
+        _racks(c, p, rng, range(-PAD, W + PAD, 124), 112, 560, p.far)
     elif backdrop in ("desert", "battlefield"):
         _ridge(c, rng, GROUND + 40, 260, .25)
     return s
@@ -256,6 +290,11 @@ def mid_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
             polygon(c, [(x, GROUND - h), (x + 140, GROUND - h + 40), (x + 85, GROUND - h + 62), (x + 140, GROUND - h + 90),
                         (x, GROUND - h + 120)])
         _ridge(c, rng, GROUND + 60, 90, .5)
+    elif backdrop == "circuit":
+        c.set_source_rgba(*p.accent, .34)
+        _circuit(c, rng, 16, 7)
+    elif backdrop == "datacenter":
+        _racks(c, p, rng, (-150, 20, 870, 1040), 158, 860, p.mid)
     elif backdrop == "desert":
         _ridge(c, rng, GROUND + 80, 190, .2)
     return s
@@ -277,7 +316,7 @@ def ground_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSu
         c.fill()
         return s
     c.set_source_rgb(*p.ink)
-    if backdrop in ("library", "palace"):
+    if backdrop in ("library", "palace", "circuit", "datacenter"):
         c.rectangle(-PAD, GROUND - 6, LW, H)
         c.fill()
         return s
@@ -722,11 +761,218 @@ def _cubes(c: cairo.Context, t: float, u: float) -> None:
         c.fill()
 
 
+def _erase(c: cairo.Context) -> None:
+    c.set_operator(cairo.OPERATOR_DEST_OUT)
+
+
+def _draw(c: cairo.Context) -> None:
+    c.set_operator(cairo.OPERATOR_OVER)
+
+
+def _code_lines(c: cairo.Context, t: float, x: float, y: float, w: float, rows: int, gap: float) -> None:
+    """Lines of code typing themselves in, over and over."""
+    rng, shown = random.Random(9), (t * 9) % (rows * 5 + 12)
+    for row in range(rows):
+        left = x + rng.choice((0, 1, 1, 2)) * gap
+        for word in range(5):
+            size = rng.uniform(.09, .2) * w
+            if left + size > x + w or row * 5 + word > shown:
+                break
+            rounded(c, left, y + row * gap, size, gap * .42, gap * .2)
+            c.fill()
+            left += size + gap * .4
+
+
+def _laptop(c: cairo.Context, t: float, u: float) -> None:
+    rounded(c, -330, -520, 660, 430, 26)
+    c.fill()
+    polygon(c, [(-350, -78), (350, -78), (440, -8), (-440, -8)])
+    rounded(c, -440, -14, 880, 24, 12)
+    c.fill()
+    _erase(c)
+    rounded(c, -300, -490, 600, 370, 10)
+    c.fill()
+    _draw(c)
+    _code_lines(c, t, -270, -458, 540, 7, 46)
+
+
+def _code(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(0, 14 * math.sin(t * 1.5))
+    rounded(c, -370, -690, 740, 580, 30)
+    c.fill()
+    _erase(c)
+    rounded(c, -344, -604, 688, 468, 12)
+    c.fill()
+    for k in range(3):
+        disc(c, -320 + k * 44, -647, 13)
+    _draw(c)
+    _code_lines(c, t, -310, -570, 620, 9, 48)
+    c.restore()
+
+
+def _server(c: cairo.Context, t: float, u: float) -> None:
+    rounded(c, -210, -720, 420, 720, 22)
+    c.fill()
+    _erase(c)
+    for row in range(6):
+        y = -686 + row * 112
+        rounded(c, -180, y, 360, 88, 10)
+        c.fill()
+    _draw(c)
+    for row in range(6):
+        y = -686 + row * 112
+        for k in range(3):
+            if math.sin(t * (4 + k) + row * 2.3 + k) > -.3:
+                disc(c, -146 + k * 38, y + 44, 11)
+        for k in range(5):
+            c.rectangle(10 + k * 32, y + 22, 14, 44)
+        c.fill()
+
+
+def _robot(c: cairo.Context, t: float, u: float) -> None:
+    bob = 10 * math.sin(t * 2)
+    limb(c, [(-70, -200), (-74, -10)], 56, 60)
+    limb(c, [(70, -200), (74, -10)], 56, 60)
+    c.save()
+    c.translate(0, bob)
+    rounded(c, -150, -460, 300, 290, 50)
+    c.fill()
+    wave = math.sin(t * 5) * 34
+    limb(c, [(140, -400), (250, -450), (290 + wave, -600)], 46, 38)
+    disc(c, 290 + wave, -618, 34)
+    limb(c, [(-140, -400), (-220, -310), (-200, -200)], 46, 38)
+    disc(c, -198, -186, 34)
+    stroke(c, [(0, -480), (0, -450)], 60)
+    rounded(c, -170, -730, 340, 250, 70)
+    c.fill()
+    stroke(c, [(0, -730), (0, -800)], 12)
+    disc(c, 0, -812, 22)
+    _erase(c)
+    blink = 6 if t % 2.7 > 2.55 else 36
+    for x in (-72, 72):
+        c.save()
+        c.translate(x, -622)
+        c.scale(1, blink / 36)
+        disc(c, 0, 0, 36)
+        c.restore()
+    rounded(c, -60, -550, 120, 16, 8)
+    c.fill()
+    disc(c, 0, -330, 34 + 8 * math.sin(t * 4))
+    c.restore()
+
+
+def _chip(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(0, -400 + 12 * math.sin(t * 1.5))
+    for k in range(7):
+        d = -192 + k * 64
+        for x, y, w, h in ((d - 11, -330, 22, 90), (d - 11, 240, 22, 90), (-330, d - 11, 90, 22), (240, d - 11, 90, 22)):
+            rounded(c, x, y, w, h, 8)
+            c.fill()
+    rounded(c, -255, -255, 510, 510, 34)
+    c.fill()
+    _erase(c)
+    for k in range(3):
+        c.set_line_width(9)
+        size = 70 + ((t * .5 + k / 3) % 1) * 150
+        rounded(c, -size, -size, size * 2, size * 2, 20)
+        c.stroke()
+    rounded(c, -58, -58, 116, 116, 16)
+    c.fill()
+    c.restore()
+
+
+def _cloud(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(14 * math.sin(t * .9), -470)
+    for x, y, r in ((-190, 30, 120), (-60, -70, 165), (120, -40, 145), (230, 50, 100)):
+        disc(c, x, y, r)
+    rounded(c, -300, 20, 625, 130, 65)
+    c.fill()
+    for k, x in enumerate((-150, 10, 170)):
+        up = 1 if k % 2 else -1
+        y = 240 + up * 26 * ((t * 1.4) % 1)
+        stroke(c, [(x, y - 50), (x, y + 60)], 20)
+        tip = y - 70 if up < 0 else y + 80
+        polygon(c, [(x - 42, tip - up * 50), (x + 42, tip - up * 50), (x, tip)])
+    c.restore()
+
+
+def _network(c: cairo.Context, t: float, u: float) -> None:
+    layers = [[(-300, -620 + k * 170) for k in range(4)], [(0, -700 + k * 165) for k in range(5)],
+              [(300, -540 + k * 180) for k in range(3)]]
+    for left, right in zip(layers, layers[1:]):
+        for i, a in enumerate(left):
+            for j, b in enumerate(right):
+                stroke(c, [a, b], 5)
+                if (i + j + int(t * 2)) % 3 == 0:
+                    v = (t * 2) % 1
+                    disc(c, a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, 13)
+    for k, node in enumerate(n for layer in layers for n in layer):
+        disc(c, *node, 40 + 6 * math.sin(t * 3 + k))
+
+
+def _database(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(0, -110)
+    for k in range(3):
+        y = -k * 190 + 7 * math.sin(t * 2.2 + k)
+        c.save()
+        c.translate(0, y)
+        c.save()
+        c.scale(1, .3)
+        disc(c, 0, 120, 250)
+        c.restore()
+        c.rectangle(-250, -110, 500, 146)
+        c.fill()
+        c.save()
+        c.scale(1, .3)
+        disc(c, 0, -366, 250)
+        _erase(c)
+        c.set_line_width(12)
+        c.arc(0, -366, 226, 0, math.tau)
+        c.stroke()
+        c.restore()
+        disc(c, 178, -4, 15 if int(t * 3 + k) % 3 else 7)
+        c.restore()
+    c.restore()
+
+
+def _lock(c: cairo.Context, t: float, u: float) -> None:
+    lift = 70 * max(0, 1 - u * 2.5)
+    c.set_line_width(56)
+    c.arc(0, -500 - lift, 140, math.pi, 0)
+    c.stroke()
+    for x, bottom in ((-140, -330), (140, -330 - lift)):
+        stroke(c, [(x, -500 - lift), (x, bottom)], 56)
+    rounded(c, -240, -390, 480, 380, 46)
+    c.fill()
+    _erase(c)
+    disc(c, 0, -226, 46)
+    polygon(c, [(-20, -214), (20, -214), (34, -104), (-34, -104)])
+
+
+def _loop(c: cairo.Context, t: float, u: float) -> None:
+    """An endless figure-of-eight with work moving round it."""
+    def at(a: float) -> Point:
+        d = 1 + math.sin(a) ** 2
+        return 370 * math.cos(a) / d, -390 + 520 * math.sin(a) * math.cos(a) / d
+
+    stroke(c, [at(k / 120 * math.tau) for k in range(121)], 78)
+    _erase(c)
+    for k in range(5):
+        x, y = at(t * 1.1 + k * math.tau / 5)
+        disc(c, x, y, 23)
+
+
 SUBJECT_ART: dict[str, Callable[[cairo.Context, float, float], None]] = {
     "archer": _archer, "warrior": _warrior, "sage": _sage, "king": _king, "mountain_bearer": _mountain_bearer,
     "army": _army, "crowd": _crowd, "ship": _ship, "book": _book, "sword": _sword, "crown": _crown, "lotus": _lotus,
     "clock": _clock, "controller": _controller, "clapperboard": _clapperboard, "television": _television, "eye": _eye,
     "flame": _flame, "magnifier": _magnifier, "lightning": _lightning, "letter": _letter, "cubes": _cubes,
+    "laptop": _laptop, "code": _code, "server": _server, "robot": _robot, "chip": _chip, "cloud": _cloud,
+    "network": _network, "database": _database, "lock": _lock, "loop": _loop,
 }
 GLOWING = {"flame", "lightning"}
 

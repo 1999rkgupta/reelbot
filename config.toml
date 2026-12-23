@@ -1,6 +1,6 @@
 # Everything you are likely to change lives here. Secrets never go in this file.
 [channel]
-handle = "@itsrk_insta"        # shown at the end of every reel
+handle = "@itsrk_insta"       # shown at the end of every reel
 language = "auto"             # "auto" picks Hindi or English to suit each topic; "en" or "hi" forces one
 
 [voice]
@@ -10,31 +10,73 @@ hi = "hm_omega"
 speed = 1.05
 
 [script]
-models = ["gemini-3.8-flash", "gemini-3.6-flash"]   # tried in order; both have a free tier
+# Tried in order. Free limits are about 20 requests a day for each Flash model and 500 for Flash-Lite.
+models = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]        # write the script
+pick_models = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]                       # choose the topic
+
+[schedule]
+reels_per_run = 5             # 4 runs a day, so 5 = 20 reels a day, 2 = 8 a day, 1 = 4 a day. At most 5 on free Buffer.
 
 [hashtags]
 trend_country = "IN"         # Google Trends country used for trending hashtags
 
+[youtube]
+hours_between_posts = 24    # Buffer's free plan allows 1 Short per 24 hours; on a paid plan use 0
+
 [slots.epic]
-brief = "One gripping episode from an ancient epic or mythology: Ramayana, Mahabharata, Puranas, Greek, Norse, Egyptian and similar. Respectful, never mocking any faith. If versions differ, say 'in one telling'."
+brief = "A story from an ancient epic or mythology: Ramayana, Mahabharata, Puranas, Greek, Norse, Egyptian and similar. Respectful, never mocking any faith. If versions differ, say 'in one telling'."
+# Told part by part, in this order. When the list ends, new epics are chosen automatically.
+series = ["Ramayana", "Mahabharata", "Life of Krishna", "Samudra Manthan and the Avatars of Vishnu", "Shiva and Sati", "The Odyssey", "Ragnarok"]
 trending = false
+art = "classic"
 popular_tags = ["Mythology", "IndianMythology"]   # added to every reel in this slot
-youtube = true
+youtube = false
 youtube_category = "24"   # Entertainment
 
 [slots.trending]
 brief = "A surprising true fact or behind-the-scenes story about a film, anime, video game or web series. About the work itself, never the private lives of real people. No spoilers for anything under two years old."
 trending = true
+art = "classic"
 popular_tags = ["PopCulture", "DidYouKnow"]
-youtube = true
+youtube = false
 youtube_category = "24"
 
 [slots.story]
 brief = "A remarkable true story behind a famous book, author's creation, invention or historical event."
 trending = false
+art = "classic"
 popular_tags = ["History", "Storytelling"]
-youtube = false           # Buffer's free plan allows 2 YouTube posts a day; set true on a paid plan
+youtube = true             # complete stories suit YouTube, where only 1 Short a day is free
 youtube_category = "27"   # Education
 
-[instagram]
-api_version = "v26.0"
+[slots.ai]
+brief = "One idea from artificial intelligence explained to a curious beginner: how language models, neural networks, image generators, recommendation systems, training, bias or a landmark AI breakthrough really work. Use one everyday comparison. No hype and no predictions."
+trending = false
+art = "tech"
+popular_tags = ["ArtificialIntelligence", "TechExplained"]
+youtube = false
+youtube_category = "28"   # Science and technology
+
+[slots.frontend]
+brief = "One frontend web development idea explained to a junior developer: browsers, rendering, HTML, CSS, JavaScript, frameworks, accessibility, performance or web security. Say why it matters in real work and use one everyday comparison. Describe code in words, never read it aloud."
+trending = false
+art = "tech"
+popular_tags = ["WebDevelopment", "Frontend"]
+youtube = false
+youtube_category = "28"
+
+[slots.backend]
+brief = "One backend engineering idea explained to a junior developer: APIs, databases, indexes, caching, queues, authentication, concurrency, scaling or system design. Say what goes wrong without it and use one everyday comparison. Describe code in words, never read it aloud."
+trending = false
+art = "tech"
+popular_tags = ["Backend", "SoftwareEngineering"]
+youtube = false
+youtube_category = "28"
+
+[slots.devops]
+brief = "One DevOps or cloud idea explained to a junior developer: containers, orchestration, CI/CD, infrastructure as code, monitoring, load balancing, deployments, networking, or a famous outage and its lesson. Use one everyday comparison. Describe commands in words, never read them aloud."
+trending = false
+art = "tech"
+popular_tags = ["DevOps", "CloudComputing"]
+youtube = false
+youtube_category = "28"
