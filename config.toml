@@ -1,0 +1,40 @@
+# Everything you are likely to change lives here. Secrets never go in this file.
+[channel]
+handle = "@yourhandle"        # shown at the end of every reel
+language = "auto"             # "auto" picks Hindi or English to suit each topic; "en" or "hi" forces one
+
+[voice]
+# Kokoro voices. English: am_michael, bm_george, af_heart, bf_emma. Hindi: hm_omega, hm_psi, hf_alpha, hf_beta.
+en = "bm_george"
+hi = "hm_omega"
+speed = 1.05
+
+[script]
+models = ["gemini-3.8-flash", "gemini-3.6-flash"]   # tried in order; both have a free tier
+
+[hashtags]
+trend_country = "IN"         # Google Trends country used for trending hashtags
+
+[slots.epic]
+brief = "One gripping episode from an ancient epic or mythology: Ramayana, Mahabharata, Puranas, Greek, Norse, Egyptian and similar. Respectful, never mocking any faith. If versions differ, say 'in one telling'."
+trending = false
+popular_tags = ["Mythology", "IndianMythology"]   # added to every reel in this slot
+youtube = true
+youtube_category = "24"   # Entertainment
+
+[slots.trending]
+brief = "A surprising true fact or behind-the-scenes story about a film, anime, video game or web series. About the work itself, never the private lives of real people. No spoilers for anything under two years old."
+trending = true
+popular_tags = ["PopCulture", "DidYouKnow"]
+youtube = true
+youtube_category = "24"
+
+[slots.story]
+brief = "A remarkable true story behind a famous book, author's creation, invention or historical event."
+trending = false
+popular_tags = ["History", "Storytelling"]
+youtube = false           # Buffer's free plan allows 2 YouTube posts a day; set true on a paid plan
+youtube_category = "27"   # Education
+
+[instagram]
+api_version = "v26.0"

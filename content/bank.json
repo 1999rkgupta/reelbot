@@ -1,0 +1,197 @@
+[
+ {
+  "slot": "epic",
+  "topic": "Hanuman carries the mountain of herbs",
+  "title": "जब हनुमान ने पर्वत उठाया",
+  "caption": "हनुमान जी एक जड़ी-बूटी लेने गए थे, और पूरा पर्वत उठा लाए। रामायण से भक्ति और साहस की एक कथा।",
+  "hashtags": [
+   "Ramayana",
+   "Hanuman",
+   "रामायण",
+   "JaiHanuman",
+   "Lakshmana"
+  ],
+  "scenes": [
+   {
+    "text": "एक रात। मृत्यु के करीब एक राजकुमार। और इलाज, हज़ारों मील दूर।",
+    "mood": "night",
+    "backdrop": "battlefield",
+    "subject": "army",
+    "image_prompt": "ancient Indian battlefield at night, rows of spears and banners under a huge moon"
+   },
+   {
+    "text": "लंका के युद्ध में, एक घातक अस्त्र लगने से लक्ष्मण गिर पड़ते हैं।",
+    "mood": "ember",
+    "backdrop": "battlefield",
+    "subject": "archer",
+    "image_prompt": "silhouette of an ancient Indian archer drawing a bow at blood red sunset"
+   },
+   {
+    "text": "उन्हें सिर्फ़ हिमालय की एक जड़ी-बूटी बचा सकती है। वो भी सूरज उगने से पहले।",
+    "mood": "mystic",
+    "backdrop": "mountains",
+    "subject": "lotus",
+    "image_prompt": "glowing magical herbs on a Himalayan peak at night"
+   },
+   {
+    "text": "हनुमान छलांग लगाते हैं, और अंधेरे में समुद्र पार कर जाते हैं।",
+    "mood": "night",
+    "backdrop": "ocean",
+    "subject": "none",
+    "image_prompt": "vast moonlit ocean seen from high above, streak of light crossing the sky"
+   },
+   {
+    "text": "लेकिन पर्वत पर वो पहचान नहीं पाते कि सही बूटी कौन सी है। और समय निकल रहा है।",
+    "mood": "storm",
+    "backdrop": "mountains",
+    "subject": "clock",
+    "image_prompt": "countless glowing plants on a mountain slope, storm clouds"
+   },
+   {
+    "text": "तब वो असंभव कर दिखाते हैं। पूरा पर्वत ही उखाड़कर, उड़ चलते हैं।",
+    "mood": "gold",
+    "backdrop": "mountains",
+    "subject": "mountain_bearer",
+    "image_prompt": "heroic silhouette flying through golden clouds holding a mountain peak aloft"
+   },
+   {
+    "text": "लक्ष्मण के प्राण बच जाते हैं। जब रास्ता न दिखे, तो क्या आप पूरा पर्वत उठाएंगे?",
+    "mood": "dawn",
+    "backdrop": "palace",
+    "subject": "sage",
+    "image_prompt": "golden sunrise over ancient Indian temples, peaceful"
+   }
+  ],
+  "language": "hi"
+ },
+ {
+  "slot": "trending",
+  "topic": "How Tetris began without graphics",
+  "title": "The Game Made Of Brackets",
+  "caption": "The first version of Tetris had no graphics at all, only text characters on a Soviet computer. What was your first game?",
+  "hashtags": [
+   "Tetris",
+   "GamingHistory",
+   "RetroGaming",
+   "GameFacts",
+   "VideoGames"
+  ],
+  "scenes": [
+   {
+    "text": "One of the most famous games ever made began with no graphics at all.",
+    "mood": "mystic",
+    "backdrop": "space",
+    "subject": "controller",
+    "image_prompt": "abstract glowing geometric blocks floating in dark space"
+   },
+   {
+    "text": "Moscow, 1984. Alexey Pajitnov is a programmer at the Soviet Academy of Sciences.",
+    "mood": "night",
+    "backdrop": "city",
+    "subject": "none",
+    "image_prompt": "snowy 1980s Moscow skyline at night, lit windows"
+   },
+   {
+    "text": "He loves puzzles. So he builds one, on a computer that can only show text.",
+    "mood": "storm",
+    "backdrop": "library",
+    "subject": "television",
+    "image_prompt": "old bulky computer terminal glowing green in a dark office"
+   },
+   {
+    "text": "The falling pieces? Just brackets and spaces.",
+    "mood": "mystic",
+    "backdrop": "space",
+    "subject": "cubes",
+    "image_prompt": "abstract falling cubes in teal light"
+   },
+   {
+    "text": "He calls it Tetris, mixing the Greek word for four, with tennis, his favourite sport.",
+    "mood": "gold",
+    "backdrop": "library",
+    "subject": "book",
+    "image_prompt": "open notebook with geometric sketches, warm lamp light"
+   },
+   {
+    "text": "It spreads across the world. But for years, he earns almost nothing from it.",
+    "mood": "dawn",
+    "backdrop": "city",
+    "subject": "crowd",
+    "image_prompt": "crowds in a neon lit city street at dusk"
+   },
+   {
+    "text": "His royalties only begin in 1996. Would you still build it, just for the love of it?",
+    "mood": "ember",
+    "backdrop": "mountains",
+    "subject": "clock",
+    "image_prompt": "lone figure watching a sunrise from a hill"
+   }
+  ],
+  "language": "en"
+ },
+ {
+  "slot": "story",
+  "topic": "The stormy summer that created Frankenstein",
+  "title": "The Summer Without Sun",
+  "caption": "A volcano, a storm and a dare led an eighteen year old to write Frankenstein. Which classic should we cover next?",
+  "hashtags": [
+   "Frankenstein",
+   "MaryShelley",
+   "BookTok",
+   "LiteraryHistory",
+   "ClassicBooks"
+  ],
+  "scenes": [
+   {
+    "text": "A volcano helped create the most famous monster in fiction.",
+    "mood": "ember",
+    "backdrop": "mountains",
+    "subject": "flame",
+    "image_prompt": "massive volcanic eruption, red sky, dramatic painting"
+   },
+   {
+    "text": "In 1815, Mount Tambora erupts in Indonesia. Its ash dims skies around the globe.",
+    "mood": "storm",
+    "backdrop": "ocean",
+    "subject": "ship",
+    "image_prompt": "sailing ship under an ash darkened sky"
+   },
+   {
+    "text": "The next year has almost no summer. By Lake Geneva, a group of friends is trapped indoors by the rain.",
+    "mood": "storm",
+    "backdrop": "forest",
+    "subject": "lightning",
+    "image_prompt": "villa by a lake in a thunderstorm, 1816"
+   },
+   {
+    "text": "So Lord Byron sets a challenge. Everyone must write a ghost story.",
+    "mood": "night",
+    "backdrop": "library",
+    "subject": "letter",
+    "image_prompt": "candlelit room, quill and paper, long shadows"
+   },
+   {
+    "text": "Mary Shelley is just eighteen. For days, she has nothing. Then, one night, she imagines a creature opening its eyes.",
+    "mood": "mystic",
+    "backdrop": "library",
+    "subject": "eye",
+    "image_prompt": "a single glowing eye opening in darkness, painterly"
+   },
+   {
+    "text": "In 1818, Frankenstein is published, without her name on it.",
+    "mood": "gold",
+    "backdrop": "library",
+    "subject": "book",
+    "image_prompt": "antique leather book glowing on a wooden table"
+   },
+   {
+    "text": "One bad summer. One dare. What could you create, the next time you're stuck inside?",
+    "mood": "dawn",
+    "backdrop": "mountains",
+    "subject": "none",
+    "image_prompt": "sunrise breaking through storm clouds over a lake"
+   }
+  ],
+  "language": "en"
+ }
+]
