@@ -13,29 +13,29 @@ Each run: pick an unused topic, read its Wikipedia article, write the script (Ge
 ## Setup
 
 1. **Instagram**: create the account in the app, then switch it to a professional (Creator) account.
-2. **GitHub**: create a **public** repository and upload this folder, including the hidden `.github` folder. Public is required: Instagram fetches the video from it.
+2. **GitHub**: create a **public** repository and upload this folder, including the hidden `.github` folder. Public repositories get free run time.
 3. **Gemini key** (scripts): create a free key at https://aistudio.google.com/apikey
 4. **Cloudflare key** (optional AI-painted backgrounds): create a free account, then an API token with Workers AI permission. Without it, the built-in artwork is used.
-5. **Instagram token**: at https://developers.facebook.com create an app for the Instagram API. Open *Instagram > API setup with Instagram login*, add your account and click *Generate token*. It needs `instagram_business_basic` and `instagram_business_content_publish`.
-6. **YouTube**: sign up free at https://buffer.com, connect your YouTube channel (signed in as the channel owner), then create a key under *Settings > API* with access to read the account and channels, create and read posts, and upload assets. Never put your Google password anywhere in this project.
-   Why Buffer: YouTube keeps uploads from new, unaudited API projects private. Buffer is an approved app.
-7. In the repository, open *Settings > Secrets and variables > Actions* and add these **secrets**:
+5. **Buffer** (posting): sign up free at https://buffer.com and connect two channels:
+   - Instagram: choose the *Professional* option and sign in with Instagram. No Facebook account is needed.
+   - YouTube: sign in with the Google account that owns the channel.
+
+   Then create a key under *Settings > API* with access to read the account and channels, create and read posts, and upload assets. Never put a password anywhere in this project.
+6. In the repository, open *Settings > Secrets and variables > Actions* and add these **secrets**:
 
    | Secret | Needed for |
    |---|---|
    | `GEMINI_API_KEY` | new scripts every day (without it, only the 3 starter scripts work) |
-   | `IG_ACCESS_TOKEN` | posting to Instagram |
-   | `BUFFER_API_KEY` | posting to YouTube |
-   | `SECRETS_PAT` | renewing the 60-day Instagram token. A fine-grained GitHub token for this repository only, with *Secrets: read and write* |
+   | `BUFFER_API_KEY` | posting to Instagram and YouTube |
    | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | optional AI backgrounds |
 
-8. Put your handle in `config.toml`.
-9. **Test**: *Actions > Daily reels > Run workflow*, leave *Post it* off. Download the reel from the run page. Then run once with *Post it* on.
-10. **Nothing else to do**: once the keys are in, scheduled runs post by themselves every day. To pause, add a **variable** (next to Secrets) `AUTO_PUBLISH` = `false`.
+7. Put your handle in `config.toml`.
+8. **Test**: *Actions > Daily reels > Run workflow*, leave *Post it* off. Download the reel from the run page. Then run once with *Post it* on.
+9. **Nothing else to do**: once the keys are in, scheduled runs post by themselves every day. To pause, add a **variable** (next to Secrets) `AUTO_PUBLISH` = `false`.
 
-Each platform is used only if its key is set, and one failing does not stop the other.
+If one platform fails, the other still posts. If Buffer says a channel needs refreshing, reconnect it there.
 
-**YouTube limit:** Buffer's free plan allows 2 YouTube posts a day, so `epic` and `trending` go to YouTube and `story` goes to Instagram only. On a paid Buffer plan, set `youtube = true` under `[slots.story]` in `config.toml` to post all 3.
+**YouTube limit:** Buffer's free plan allows 1 Short per 24 hours, so `epic` goes to YouTube and all 3 go to Instagram. If a run starts a little early, the Short is scheduled for when the limit clears. To send a different reel, change which slot has `youtube = true` in `config.toml`. On a paid Buffer plan, set it for every slot and set `hours_between_posts = 0`.
 
 ## Changing things
 

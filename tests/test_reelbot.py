@@ -1,8 +1,8 @@
 import base64
 import io
 import json
-import subprocess
 import tomllib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import cairocffi as cairo
@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 import main
-from reelbot import art, http, images, publish, render, writer, youtube
+from reelbot import art, buffer, http, images, render, writer
 from reelbot.history import History
 from reelbot.models import BACKDROPS, MOODS, SUBJECTS, Scene, Script, unique_tags
 
@@ -98,38 +98,6 @@ def test_ai_images_used_and_all_or_nothing(monkeypatch, tmp_path):
     assert images.paint_scenes(scenes, tmp_path) == [None, None]
 
 
-def test_publish_flow(monkeypatch):
-    calls, statuses = [], iter(["IN_PROGRESS", "FINISHED"])
-
-    def fake(method, url, **kw):
-        calls.append((method, url.split("v26.0/")[1], kw))
-        if url.endswith("/me"):
-            return {"user_id": "7", "username": "u"}
-        return {"status_code": next(statuses)} if method == "GET" else {"id": "55"}
-
-    monkeypatch.setattr(publish, "request_json", fake)
-    monkeypatch.setattr(publish.time, "sleep", lambda _: None)
-    assert publish.Instagram("tok", "v26.0").publish_reel("https://x/v.mp4", "cap") == "55"
-    assert [c[1] for c in calls] == ["me", "7/media", "55", "55", "7/media_publish"]
-    assert calls[1][2]["json"]["is_ai_generated"] is True and calls[-1][2]["attempts"] == 1
-
-
-def test_host_video_pushes_only_the_reel(monkeypatch, tmp_path):
-    run = lambda *a, cwd: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
-    remote, repo = tmp_path / "r.git", tmp_path / "repo"
-    repo.mkdir()
-    run("init", "-q", "--bare", str(remote), cwd=tmp_path)
-    run("init", "-q", cwd=repo)
-    run("remote", "add", "origin", str(remote), cwd=repo)
-    (repo / "v.mp4").write_bytes(b"video")
-    monkeypatch.chdir(repo)
-    monkeypatch.setenv("GITHUB_REPOSITORY", "me/reels")
-    for _ in range(2):
-        url = publish.host_video(repo / "v.mp4")
-    assert run("ls-tree", "--name-only", "media", cwd=remote).split() == [url.rsplit("/", 1)[1]]
-    assert url.startswith("https://raw.githubusercontent.com/me/reels/")
-
-
 def test_errors_do_not_leak_tokens(monkeypatch):
     def boom(*a, **k):
         raise http.requests.ConnectionError("https://x?access_token=SECRET")
@@ -180,7 +148,7 @@ def fake_buffer(monkeypatch, channels=("instagram", "youtube"), create=None, sta
 
     def fake(method, url, **kw):
         calls.append((url, kw))
-        if url == youtube.UPLOADS:
+        if url == buffer.UPLOADS:
             return {"id": "asset", "status": "ready"}
         query = kw["json"]["query"]
         if "organizations" in query:
@@ -193,8 +161,8 @@ def fake_buffer(monkeypatch, channels=("instagram", "youtube"), create=None, sta
             data = {"post": {"status": next(status), "externalLink": "https://yt/1", "error": {"message": "bad file"}}}
         return {"data": data}
 
-    monkeypatch.setattr(youtube, "request_json", fake)
-    monkeypatch.setattr(youtube.time, "sleep", lambda _: None)
+    monkeypatch.setattr(buffer, "request_json", fake)
+    monkeypatch.setattr(buffer.time, "sleep", lambda _: None)
     return calls
 
 
@@ -202,8 +170,8 @@ def test_youtube_publish_flow(monkeypatch, tmp_path):
     video = tmp_path / "epic.mp4"
     video.write_bytes(b"12345")
     calls = fake_buffer(monkeypatch)
-    assert youtube.YouTube("k").publish(video, make_script(), "24") == "https://yt/1"
-    upload = next(kw for url, kw in calls if url == youtube.UPLOADS)
+    assert buffer.Buffer("k").publish("youtube", video, make_script(), buffer.youtube_metadata(make_script(), "24")) == "https://yt/1"
+    upload = next(kw for url, kw in calls if url == buffer.UPLOADS)
     assert upload["headers"]["Upload-Length"] == "5" and base64.b64encode(b"org").decode() in upload["headers"]["Upload-Metadata"]
     create = next(kw for url, kw in calls if "createPost" in kw.get("json", {}).get("query", ""))
     post = create["json"]["variables"]["input"]
@@ -219,7 +187,7 @@ def test_youtube_failures_are_clear(monkeypatch, tmp_path, options, message):
     video.write_bytes(b"1")
     fake_buffer(monkeypatch, **options)
     with pytest.raises(http.ApiError, match=message):
-        youtube.YouTube("k").publish(video, make_script(), "24")
+        buffer.Buffer("k").publish("youtube", video, make_script(), {})
 
 
 def test_one_platform_failing_does_not_stop_the_other():
@@ -230,10 +198,62 @@ def test_one_platform_failing_does_not_stop_the_other():
     assert posts == {"youtube": "ok"} and failed == ["instagram"]
 
 
-def test_destinations_follow_keys_and_slot_settings(monkeypatch):
+def test_instagram_goes_to_its_own_channel_as_a_reel(monkeypatch, tmp_path):
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"1")
+    calls = fake_buffer(monkeypatch)
     monkeypatch.setenv("BUFFER_API_KEY", "b")
-    monkeypatch.setenv("IG_ACCESS_TOKEN", "i")
-    assert set(main.destinations(CONFIG["slots"]["epic"], CONFIG)) == {"instagram", "youtube"}
-    assert set(main.destinations(CONFIG["slots"]["story"], CONFIG)) == {"instagram"}
-    monkeypatch.delenv("IG_ACCESS_TOKEN")
-    assert set(main.destinations(CONFIG["slots"]["epic"], CONFIG)) == {"youtube"}
+    assert main.destinations(CONFIG["slots"]["epic"], None)["instagram"](video, make_script()) == "https://yt/1"
+    post = next(kw for _, kw in calls if "createPost" in kw.get("json", {}).get("query", ""))["json"]["variables"]["input"]
+    assert post["channelId"] == "c-instagram"
+    assert post["metadata"] == {"instagram": {"type": "reel", "shouldShareToFeed": True, "isAiGenerated": True}}
+
+
+def test_destinations_follow_key_and_youtube_time(monkeypatch):
+    slot, now = CONFIG["slots"]["epic"], datetime.now(timezone.utc)
+    monkeypatch.setenv("BUFFER_API_KEY", "b")
+    assert set(main.destinations(slot, now)) == {"instagram", "youtube"}
+    assert set(main.destinations(slot, None)) == {"instagram"}
+    monkeypatch.delenv("BUFFER_API_KEY")
+    assert main.destinations(slot, now) == {}
+
+
+def test_youtube_waits_for_rolling_limit(tmp_path):
+    now, history = datetime.now(timezone.utc).replace(microsecond=0), History(tmp_path / "h.json")
+    assert history.next_youtube_time(24, now) == now
+    history.add("a", "epic", {"youtube": "x"}, now - timedelta(hours=23, minutes=50))
+    history = History(tmp_path / "h.json")  # survives saving and loading
+    assert history.next_youtube_time(24, now) == now + timedelta(minutes=20)
+    assert history.next_youtube_time(24, now - timedelta(hours=18)) is None
+    assert history.next_youtube_time(24, now + timedelta(hours=1)) == now + timedelta(hours=1)
+    assert history.next_youtube_time(0, now - timedelta(hours=18)) == now - timedelta(hours=18)
+
+
+def test_early_short_is_scheduled_not_sent(monkeypatch, tmp_path):
+    video = tmp_path / "v.mp4"
+    video.write_bytes(b"1")
+    calls = fake_buffer(monkeypatch, statuses=())
+    due = datetime.now(timezone.utc) + timedelta(minutes=20)
+    assert buffer.Buffer("k").publish("youtube", video, make_script(), {}, due) == "p"
+    post = next(kw for _, kw in calls if "createPost" in kw.get("json", {}).get("query", ""))["json"]["variables"]["input"]
+    assert post["mode"] == "customScheduled" and datetime.fromisoformat(post["dueAt"]) == due.replace(microsecond=0)
+
+
+def test_whole_run_records_the_short(monkeypatch, tmp_path):
+    """Three runs in one day on the old config, where every slot asks for YouTube, post one Short and three reels."""
+    monkeypatch.setenv("BUFFER_API_KEY", "b")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    (tmp_path / "content").mkdir()
+    (tmp_path / "content" / "bank.json").write_bytes(BANK.read_bytes())
+    (tmp_path / "out").mkdir()
+    text = (ROOT / "config.toml").read_text("utf-8").replace("youtube = false", "youtube = true")
+    (tmp_path / "config.toml").write_text(text.replace("[youtube]\nhours_between_posts = 24", "[unused]\nx = 1"), "utf-8")
+    monkeypatch.setattr(main, "narrate", lambda *a: [])
+    monkeypatch.setattr(main, "render", lambda *a: a[-1].write_bytes(b"1") or 1.0)
+    fake_buffer(monkeypatch, statuses=["sent"] * 9)
+    for slot in ("epic", "trending", "story"):
+        monkeypatch.setattr("sys.argv", ["main.py", slot, "--publish"])
+        main.main()
+    items = json.loads((tmp_path / "data" / "history.json").read_text("utf-8"))
+    assert [set(i["posts"]) for i in items] == [{"instagram", "youtube"}, {"instagram"}, {"instagram"}]
