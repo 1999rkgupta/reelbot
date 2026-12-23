@@ -297,6 +297,6 @@ def render(script: Script, voices: list[np.ndarray], images: list[Path | None], 
     output.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-i", str(work / "scenes.txt"), "-i", str(work / "audio.wav"),
-         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "160k",
+         "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ac", "2",
          "-ar", "48000", "-movflags", "+faststart", "-t", f"{seconds:.3f}", str(output)], check=True)
     return seconds
