@@ -1,6 +1,6 @@
 # Everything you are likely to change lives here. Secrets never go in this file.
 [channel]
-handle = "@yourhandle"        # shown at the end of every reel
+handle = "@itsrk_insta"        # shown at the end of every reel
 language = "auto"             # "auto" picks Hindi or English to suit each topic; "en" or "hi" forces one
 
 [voice]
