@@ -1,0 +1,79 @@
+name: Daily reels
+
+on:
+  schedule:            # UTC. India time is 5h30m ahead.
+    - cron: "17 6 * * *"    # epic, about 11:47 IST
+    - cron: "17 11 * * *"   # trending, about 16:47 IST
+    - cron: "17 14 * * *"   # story, about 19:47 IST
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: Which reel to make
+        type: choice
+        options: [epic, trending, story]
+      publish:
+        description: Post it to Instagram and YouTube
+        type: boolean
+        default: false
+
+permissions:
+  contents: write      # saves topic history and hosts the video for Instagram
+
+concurrency: reels
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SLOT: ${{ inputs.slot || (github.event.schedule == '17 6 * * *' && 'epic') || (github.event.schedule == '17 11 * * *' && 'trending') || 'story' }}
+      PUBLISH: ${{ github.event_name == 'schedule' && vars.AUTO_PUBLISH != 'false' || inputs.publish == true }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}   # latest history, even if this run waited in the queue
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/cache@v5
+        with:
+          path: models
+          key: kokoro-v1.0
+      - name: Install
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq ffmpeg libcairo2
+          pip install -q -r requirements.txt
+          mkdir -p models
+          for file in kokoro-v1.0.onnx voices-v1.0.bin; do
+            if [ ! -f "models/$file" ]; then
+              curl -fsSL --retry 3 -o "models/$file.part" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/$file"
+              mv "models/$file.part" "models/$file"
+            fi
+          done
+      - name: Make the reel
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then python main.py "$SLOT" --publish; else python main.py "$SLOT"; fi
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: reel-${{ env.SLOT }}
+          path: out/
+          retention-days: 14
+      - name: Remember the topic
+        if: ${{ !cancelled() }}   # one platform may have posted even if the other failed
+        run: |
+          if git diff --quiet -- data/history.json; then exit 0; fi
+          git config user.name reelbot
+          git config user.email reelbot@users.noreply.github.com
+          git add data/history.json
+          git commit -qm "Add topic to history"
+          git pull -q --rebase
+          git push -q
