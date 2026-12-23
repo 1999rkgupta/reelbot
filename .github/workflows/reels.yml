@@ -1,33 +1,35 @@
 name: Daily reels
 
 on:
-  schedule:            # UTC. India time is 5h30m ahead.
-    - cron: "17 6 * * *"    # epic, about 11:47 IST
-    - cron: "17 11 * * *"   # trending, about 16:47 IST
-    - cron: "17 14 * * *"   # story, about 19:47 IST
+  schedule:            # UTC. Each run makes reels_per_run reels and spaces them over the next 4.5 hours.
+    - cron: "47 0 * * *"    # about 06:17 IST
+    - cron: "17 5 * * *"    # about 10:47 IST
+    - cron: "47 9 * * *"    # about 15:17 IST
+    - cron: "17 14 * * *"   # about 19:47 IST
   workflow_dispatch:
     inputs:
       slot:
-        description: Which reel to make
+        description: Which reel to make (mix = next in the rotation)
         type: choice
-        options: [epic, trending, story]
+        options: [mix, epic, trending, story, ai, frontend, backend, devops]
       publish:
         description: Post it to Instagram and YouTube
         type: boolean
         default: false
 
 permissions:
-  contents: write      # saves topic history and hosts the video for Instagram
+  contents: write      # saves topic history
 
 concurrency: reels
 
 jobs:
   reel:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
-      SLOT: ${{ inputs.slot || (github.event.schedule == '17 6 * * *' && 'epic') || (github.event.schedule == '17 11 * * *' && 'trending') || 'story' }}
-      PUBLISH: ${{ github.event_name == 'schedule' && vars.AUTO_PUBLISH != 'false' || inputs.publish == true }}
+      SLOT: ${{ inputs.slot || 'mix' }}
+      SPREAD: ${{ github.event_name == 'schedule' && '--spread' || '' }}
+      PUBLISH: ${{ (github.event_name == 'schedule' && vars.AUTO_PUBLISH != 'false' || inputs.publish == true) && '--publish' || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -52,28 +54,26 @@ jobs:
               mv "models/$file.part" "models/$file"
             fi
           done
-      - name: Make the reel
+      - name: Make the reels
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-        run: |
-          if [ "$PUBLISH" = "true" ]; then python main.py "$SLOT" --publish; else python main.py "$SLOT"; fi
+        run: python main.py "$SLOT" $PUBLISH $SPREAD
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
-          name: reel-${{ env.SLOT }}
+          name: reels-${{ env.SLOT }}
           path: out/
-          retention-days: 14
-      - name: Remember the topic
-        if: ${{ !cancelled() }}   # one platform may have posted even if the other failed
+          retention-days: 5
+      - name: Remember the topics
+        if: ${{ !cancelled() }}   # some reels may have posted even if others failed
         run: |
           if git diff --quiet -- data/history.json; then exit 0; fi
           git config user.name reelbot
           git config user.email reelbot@users.noreply.github.com
           git add data/history.json
-          git commit -qm "Add topic to history"
+          git commit -qm "Add topics to history"
           git pull -q --rebase
           git push -q
