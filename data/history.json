@@ -179,14 +179,11 @@
     "slot": "story",
     "posts": {
       "instagram": "https://www.instagram.com/reel/DhUzmRLzi1E/",
-      "youtube": "6b2cc1daa67e7d5caa773d40"
+      "youtube": "https://www.youtube.com/shorts/hn7uxFDkqaM"
     },
     "created": "2026-12-24T06:55:22+00:00",
     "youtube_at": "2026-12-24T14:50:29+00:00",
-    "due": "2026-12-24T08:45:40+00:00",
-    "pending": {
-      "youtube": "6b2cc1daa67e7d5caa773d40"
-    }
+    "due": "2026-12-24T08:45:40+00:00"
   },
   {
     "topic": "How large language models generate text by predicting the next word, like completing a familiar sentence.",
@@ -210,40 +207,158 @@
     "topic": "Ramayana, part 2: ताड़का वध",
     "slot": "epic",
     "posts": {
-      "instagram": "6b2d145b2880381f19583a0d"
+      "instagram": "https://www.instagram.com/reel/DhVP8aVQFuJ/"
     },
     "created": "2026-12-24T12:47:23+00:00",
     "series": {
       "name": "Ramayana",
       "episode": 2
     },
-    "due": "2026-12-24T12:53:52+00:00",
-    "pending": {
-      "instagram": "6b2d145b2880381f19583a0d"
-    }
+    "due": "2026-12-24T12:53:52+00:00"
   },
   {
     "topic": "How Tetris began without graphics",
     "slot": "trending",
     "posts": {
-      "instagram": "6b2d1605fbf01ead7312e84c"
+      "instagram": "https://www.instagram.com/reel/DhVWH6Zve1V/"
     },
     "created": "2026-12-24T12:54:29+00:00",
-    "due": "2026-12-24T13:47:52+00:00",
-    "pending": {
-      "instagram": "6b2d1605fbf01ead7312e84c"
-    }
+    "due": "2026-12-24T13:47:52+00:00"
   },
   {
     "topic": "The stormy summer that created Frankenstein",
     "slot": "story",
     "posts": {
-      "instagram": "6b2d1790f3f624c49fe12d65"
+      "instagram": "https://www.instagram.com/reel/DhVcT0aNryS/"
     },
     "created": "2026-12-24T13:01:07+00:00",
-    "due": "2026-12-24T14:41:52+00:00",
+    "due": "2026-12-24T14:41:52+00:00"
+  },
+  {
+    "topic": "Ramayana, part 3: सीता स्वयंवर",
+    "slot": "epic",
+    "posts": {
+      "instagram": "6b2d4fd89b795f9a8db15035"
+    },
+    "created": "2026-12-24T17:01:14+00:00",
+    "series": {
+      "name": "Ramayana",
+      "episode": 3,
+      "plan": {
+        "name": "Ramayana",
+        "language": "hi",
+        "wikipedia_title": "Ramayana",
+        "episodes": [
+          {
+            "title": "श्री राम जन्म",
+            "summary": "King Dasharatha performs a sacred ritual to obtain sons, leading to the divine birth of Rama and his three brothers in Ayodhya.",
+            "wikipedia_title": "Rama"
+          },
+          {
+            "title": "ताड़का वध",
+            "summary": "Sage Vishvamitra brings young Rama and Lakshmana to the forest, where Rama slays the terrible demoness Tataka to protect sacred rituals.",
+            "wikipedia_title": "Tataka"
+          },
+          {
+            "title": "सीता स्वयंवर",
+            "summary": "Rama lifts and breaks the heavy divine bow of Lord Shiva, winning the hand of Princess Sita in marriage at Mithila.",
+            "wikipedia_title": "Sita swayamvara"
+          },
+          {
+            "title": "श्री राम वनवास",
+            "summary": "Queen Kaikeyi forces King Dasharatha to grant her two promises, sending Rama into exile for fourteen years alongside Sita and Lakshmana.",
+            "wikipedia_title": "Dasharatha"
+          },
+          {
+            "title": "भरत मिलाप",
+            "summary": "Bharata refuses the throne, tracks down Rama in the forest, and lovingly places Rama's sandals on the throne to rule in his name.",
+            "wikipedia_title": "Bharata (Ramayana)"
+          },
+          {
+            "title": "शूर्पणखा प्रसंग",
+            "summary": "Lakshmana cuts off the nose of the demoness Surpanakha after she attacks Sita, enraging her demonic brothers in the Panchavati forest.",
+            "wikipedia_title": "Shurpanakha"
+          },
+          {
+            "title": "सीता हरण",
+            "summary": "Ravana uses the demon Maricha disguised as a golden deer to draw Rama away, allowing him to abduct Sita to Lanka.",
+            "wikipedia_title": "Maricha"
+          },
+          {
+            "title": "जटायु मोक्ष",
+            "summary": "The brave vulture king Jatayu battles Ravana in the sky to save Sita, informing Rama of her abduction before passing away.",
+            "wikipedia_title": "Jatayu"
+          },
+          {
+            "title": "सुग्रीव से मित्रता",
+            "summary": "Rama meets Hanuman and forms a crucial pact with Sugriva, helping him defeat Vali to gain the support of the Vanara army.",
+            "wikipedia_title": "Sugriva"
+          },
+          {
+            "title": "लंका दहन",
+            "summary": "Hanuman leaps across the ocean to find Sita in Lanka, delivers Rama's ring, and sets the golden city ablaze with his burning tail.",
+            "wikipedia_title": "Sundara Kanda"
+          },
+          {
+            "title": "राम सेतु निर्माण",
+            "summary": "The Vanara army writes Rama's name on stones to construct a magnificent floating bridge across the ocean to Lanka.",
+            "wikipedia_title": "Ram Setu"
+          },
+          {
+            "title": "संजीवनी बूटी",
+            "summary": "When Lakshmana is mortally wounded by Meghnada, Hanuman carries an entire Himalayan mountain to deliver the life-saving Sanjeevani herb.",
+            "wikipedia_title": "Sanjeevani"
+          },
+          {
+            "title": "रावण वध",
+            "summary": "After a fierce epic battle, Rama unleashes the divine Brahmastra arrow to defeat the demon king Ravana once and for all.",
+            "wikipedia_title": "Ravana"
+          },
+          {
+            "title": "श्री राम राज्याभिषेक",
+            "summary": "Rama returns triumphantly to Ayodhya aboard the Pushpaka Vimana with Sita and Lakshmana, where he is crowned king to initiate Ramrajya.",
+            "wikipedia_title": "Yuddha Kanda"
+          }
+        ],
+        "cast": [
+          {
+            "name": "Rama",
+            "look": "He is a young prince in his twenties with a muscular build, blue skin, wearing bright yellow dhotis and golden ornaments, sporting a royal crown and holding a mighty bow."
+          },
+          {
+            "name": "Sita",
+            "look": "She is a graceful young princess with a slender build, fair skin, wearing an elegant red and gold sari with floral garlands, dark flowing hair, and holding a lotus flower."
+          },
+          {
+            "name": "Lakshmana",
+            "look": "He is a loyal younger brother in his early twenties with an athletic build, fair skin, wearing simple ochre garments, bound hair in a sage knot, and carrying a sharp bow and quiver."
+          },
+          {
+            "name": "Hanuman",
+            "look": "He is a divine vanara with a powerful muscular build, golden fur, wearing a crimson loincloth and sacred threads, sporting a humble expression, and carrying a mace."
+          },
+          {
+            "name": "Ravana",
+            "look": "He is a formidable demon king with ten heads, a robust muscular build, dark complexion, wearing opulent black and gold armor with royal crowns, and wielding a mighty sword."
+          },
+          {
+            "name": "Dasharatha",
+            "look": "He is an elderly king with a regal posture, fair wrinkled skin, wearing rich silk robes of deep purple and gold, a majestic turban, and holding a royal scepter."
+          },
+          {
+            "name": "Bharata",
+            "look": "He is a devoted brother in his twenties with an earnest build, fair skin, wearing ascetic white robes, simple braided hair, and holding Rama's wooden sandals reverently."
+          },
+          {
+            "name": "Vishwamitra",
+            "look": "He is an ancient sage with a lean, strong build, tanned skin, wearing an orange ascetic wrap with rudraksha beads, long white matted hair, and carrying a wooden staff."
+          }
+        ]
+      }
+    },
+    "due": "2026-12-24T17:09:27+00:00",
     "pending": {
-      "instagram": "6b2d1790f3f624c49fe12d65"
+      "instagram": "6b2d4fd89b795f9a8db15035"
     }
   }
 ]
