@@ -21,9 +21,10 @@ from reelbot.history import History
 from reelbot.http import ApiError
 from reelbot.images import paint_scenes
 from reelbot.models import Script
+from reelbot.photos import find_photos
 from reelbot.render import render
 from reelbot.voice import narrate
-from reelbot.writer import write_script
+from reelbot.writer import chooser, write_script
 
 ROOT = Path(__file__).parent
 RUN_WINDOW = timedelta(minutes=270)  # time between the scheduled runs in reels.yml
@@ -85,7 +86,7 @@ def make_reel(name: str, config: dict, history: History, buffer: Buffer | None, 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         voices = narrate([s.text for s in script.scenes], script.language, config, ROOT / "models")
-        images = paint_scenes(script.scenes, work)
+        images = paint_scenes(script.scenes, work) if slot["images"] == "art" else find_photos(script, work, chooser(config))
         seconds = render(script, voices, images, config["channel"]["handle"], work, output)
     output.with_suffix(".txt").write_text(script.full_caption() + "\n", "utf-8")
     log.info("Saved %s (%.1f s)", output.name, seconds)

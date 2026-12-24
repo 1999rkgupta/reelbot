@@ -10,9 +10,9 @@ import pytest
 from PIL import Image
 
 import main
-from reelbot import art, buffer, http, images, render, writer
+from reelbot import art, buffer, http, images, photos, render, writer
 from reelbot.history import History
-from reelbot.models import ART, BACKDROPS, MOODS, SUBJECTS, Scene, Script, unique_tags
+from reelbot.models import ART, BACKDROPS, FIGURES, ICONS, MOODS, SUBJECTS, Scene, Script, unique_tags
 
 ROOT = Path(__file__).parent.parent
 CONFIG = tomllib.loads((ROOT / "config.toml").read_text("utf-8"))
@@ -62,7 +62,7 @@ def test_generated_script_uses_source_and_skips_used_topics(monkeypatch, tmp_pat
             return {"query": {"pages": [{"extract": "fact " * 300}]}}
         prompts.append(kw["json"]["contents"][0]["parts"][0]["text"])
         answer = ({"topic": next(picks), "wikipedia_title": "X", "language": "hi"} if prompts[-1].startswith("Choose") else
-                  {"title": "T", "caption": "C", "hashtags": ["#a b", "c"], "scenes": [scene()] * 6})
+                  {"title": "T", "caption_en": "English text", "caption_hi": "हिंदी", "hashtags": ["#a b", "c"], "scenes": [scene()] * 6})
         return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
 
     monkeypatch.setattr(writer, "request_json", fake)
@@ -240,8 +240,9 @@ def test_early_short_is_scheduled_not_sent(monkeypatch, tmp_path):
 def test_config_is_complete():
     assert set(CONFIG["slots"]) >= {"ai", "frontend", "backend", "devops"}
     for slot in CONFIG["slots"].values():
-        assert set(slot) - {"series"} == {"brief", "trending", "art", "popular_tags", "youtube", "youtube_category"}
+        assert set(slot) - {"series"} == {"brief", "trending", "art", "images", "popular_tags", "youtube", "youtube_category"}
         assert set(ART[slot["art"]][1]) <= set(SUBJECTS) and set(ART[slot["art"]][0]) <= set(BACKDROPS)
+    assert {s["images"] for s in CONFIG["slots"].values()} == {"art", "photo", "diagram"}
     workflow = (ROOT / ".github" / "workflows" / "reels.yml").read_text("utf-8")
     assert f"options: [mix, {', '.join(CONFIG['slots'])}]" in workflow
 
@@ -370,6 +371,7 @@ def test_reads_history_written_by_the_earlier_version(monkeypatch, tmp_path):
 class FakeGemini:
     def __init__(self, monkeypatch, episodes=6):
         self.prompts, self.plans, self.episodes, self.missing = [], 0, episodes, set()
+        self.cast = [{"name": "Hanuman", "look": "strong, holding a mace"}]
         monkeypatch.setenv("GEMINI_API_KEY", "k")
         monkeypatch.setattr(writer, "request_text", lambda *a, **k: "<rss/>")
         monkeypatch.setattr(writer, "request_json", self.api)
@@ -382,12 +384,14 @@ class FakeGemini:
         self.prompts.append(prompt)
         if prompt.startswith("Plan "):
             self.plans += 1
-            answer = {"language": "hi", "wikipedia_title": "Whole", "episodes": [
+            answer = {"language": "hi", "wikipedia_title": "Whole", "cast": self.cast, "episodes": [
                 {"title": f"E{i}", "summary": f"event {i}", "wikipedia_title": f"W{i}"} for i in range(1, self.episodes + 1)]}
+        elif prompt.startswith("List the cast"):
+            answer = {"cast": [{"name": "Rama", "look": "blue skin, golden crown"}]}
         elif prompt.startswith("Name "):
             answer = {"name": "Gilgamesh"}
         else:
-            answer = {"title": "T", "caption": "C", "hashtags": ["a", "b", "c"], "scenes": [scene()] * 6}
+            answer = {"title": "T", "caption_en": "English text", "caption_hi": "हिंदी", "hashtags": ["a", "b", "c"], "scenes": [scene()] * 6}
         return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
 
 
@@ -407,6 +411,7 @@ def test_series_runs_in_order_then_moves_to_the_next_epic(monkeypatch, tmp_path)
     assert "2. E2: event 2" in third and "event 4" in third and "about W3" in third
     assert "final part" in next(p for p in gemini.prompts if "part 6 of 6" in p)
     assert all(len(s.hashtags) == 5 for s in scripts)
+    assert scripts[2].caption.endswith("हिंदी\n\nEnglish text")
 
 
 def test_test_runs_and_failed_posts_do_not_use_up_an_episode(monkeypatch, tmp_path):
@@ -443,3 +448,166 @@ def test_long_articles_are_cut_to_the_relevant_part():
     text = "\n".join(["Unrelated paragraph about something else entirely. " * 6] * 100 + ["Jatayu fights Ravana in the sky. " * 6])
     short = writer._relevant(text, "Jatayu fights Ravana")
     assert "Jatayu" in short and len(short) < writer.SOURCE_LIMIT + 200
+
+
+def items(count):
+    return [{"label": f"A fairly long label {i}", "icon": "server"} for i in range(count)]
+
+
+VISUALS = [
+    *({"kind": k, "heading": "Heading here", "items": items(n), "highlight": n} for k, sizes in {
+        "flow": (2, 4), "fanout": (4, 6), "cycle": (3, 5), "steps": (2, 5), "layers": (2, 5), "term": (1,)}.items() for n in sizes),
+    {"kind": "compare", "columns": [{"title": "Before", "points": ["a", "b"]}, {"title": "बाद में", "points": ["c"]}]},
+    {"kind": "table", "columns": [{"title": "A", "points": ["1", "2"]}, {"title": "B", "points": ["3", "4"]}], "highlight": 9},
+    {"kind": "code", "code": "SELECT name -- why\nFROM users\n\nWHERE id = 7;", "highlight": 4},
+    {"kind": "code", "code": "x"},
+]
+
+
+@pytest.mark.parametrize("visual", VISUALS)
+def test_every_diagram_draws(visual):
+    s = Scene(**scene(visual=visual))
+    assert s.visual
+    canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, art.W, art.H)
+    for index in (0, 1):
+        painter = render.ScenePainter(render.SceneJob(s, index, 40, (), 3, "T", "@h", None, False, Path("x.mp4")))
+        for n in (0, 12, 39):
+            painter.frame(cairo.Context(canvas), n)
+
+
+@pytest.mark.parametrize("visual", [
+    {"kind": "flow", "items": items(1)}, {"kind": "fanout", "items": items(3)}, {"kind": "compare", "columns": []},
+    {"kind": "table", "columns": [{"title": "A", "points": ["1"]}, {"title": "B", "points": ["1", "2"]}]},
+    {"kind": "code", "code": "x" * 41}, {"kind": "term", "items": items(1)}, {"kind": "pie"}, "nonsense", None])
+def test_broken_diagram_is_dropped_not_fatal(visual):
+    assert Scene(**scene(visual=visual)).visual is None
+
+
+def test_unknown_icon_and_font_coverage():
+    s = Scene(**scene(visual={"kind": "term", "heading": "X", "items": [{"label": "y", "icon": "kubernetes-logo"}]}))
+    assert s.visual.items[0].icon == "lightbulb"
+    from PIL import ImageFont
+    font = ImageFont.truetype(str(ROOT / "fonts" / "Icons.ttf"), 40)
+    blank = bytes(font.getmask(chr(0xE000)))
+    assert all(font.getmask(chr(c)).getbbox() and bytes(font.getmask(chr(c))) != blank for c in ICONS.values())
+
+
+def commons(title, licence="pd", mime="image/jpeg", size=2000):
+    return {"title": f"File:{title}.jpg", "imageinfo": [{
+        "url": f"https://w/{title}", "thumburl": f"https://w/{title}/t", "mime": mime, "width": size, "height": size,
+        "extmetadata": {"License": {"value": licence}, "ImageDescription": {"value": f"<b>{title}</b> described"}}}]}
+
+
+def photo_world(monkeypatch, matches):
+    buffer_ = io.BytesIO()
+    Image.new("RGB", (900, 1300), "blue").save(buffer_, "JPEG")
+    monkeypatch.setenv("PEXELS_API_KEY", "p")
+
+    def api(method, url, **kw):
+        if "pexels" in url:
+            assert kw["headers"] == {"Authorization": "p"}
+            q = kw["params"]["query"]
+            return {"photos": [{"src": {"large2x": f"https://p/{q}/{i}"}, "alt": f"{q} {i}"} for i in range(2)]}
+        return {"query": {"pages": [commons("Old press"), commons("Shared", "cc-by-sa-4.0"), commons("Site logo"), commons("Tiny", size=90),
+                                    commons("Fair use", ""), commons("Free", "cc0")]}}
+
+    prompts = []
+
+    def choose(prompt, schema):
+        prompts.append(prompt)
+        return {"matches": matches}
+
+    monkeypatch.setattr(photos, "request_json", api)
+    monkeypatch.setattr(photos, "request_bytes", lambda *a, **k: buffer_.getvalue())
+    script = make_script(source_title="Printing", scenes=[scene(photo_query="printing press"), scene(), scene(photo_query="ink"), scene()])
+    return script, choose, prompts
+
+
+def test_photos_are_free_checked_and_credited(monkeypatch, tmp_path):
+    script, choose, prompts = photo_world(monkeypatch, [{"scene": 0, "picture": 0}, {"scene": 2, "picture": 4}])
+    paths = photos.find_photos(script, tmp_path, choose)
+    assert [p is not None for p in paths] == [True, False, True]  + [False]
+    listed = prompts[0].split("PICTURES")[1]
+    assert "Old press" in listed and "Free described" in listed and "ink 1" in listed
+    assert not any(bad in listed for bad in ("Shared", "logo", "Tiny", "Fair use"))
+    assert "Photos: Pexels" in script.full_caption()
+
+
+def test_wrong_or_repeated_matches_are_ignored(monkeypatch, tmp_path):
+    script, choose, _ = photo_world(monkeypatch, [
+        {"scene": 1, "picture": 0}, {"scene": 0, "picture": 99}, {"scene": 0, "picture": 0}, {"scene": 2, "picture": 0}, {}])
+    assert [p is not None for p in photos.find_photos(script, tmp_path, choose)] == [True, False, False, False]
+    assert "Pexels" not in script.full_caption()
+
+
+def test_photo_sources_down_is_not_fatal(monkeypatch, tmp_path):
+    script, choose, _ = photo_world(monkeypatch, [])
+
+    def down(*a, **k):
+        raise http.ApiError("down")
+
+    assert photos.find_photos(script, tmp_path, down) == [None] * 4
+    monkeypatch.setattr(photos, "request_json", down)
+    assert photos.find_photos(script, tmp_path, choose) == [None] * 4
+
+
+def test_script_without_diagrams_is_rewritten(monkeypatch, tmp_path):
+    gemini, good = FakeGemini(monkeypatch), VISUALS[0]
+    answers = iter([None, good])
+    original = gemini.api
+
+    def api(method, url, **kw):
+        body = original(method, url, **kw)
+        if "wikipedia.org" in url:
+            return body
+        if gemini.prompts[-1].startswith("Choose"):
+            answer = {"topic": "DNS", "wikipedia_title": "DNS", "language": "en"}
+        else:
+            answer = {"title": "T", "caption_en": "English text", "caption_hi": "हिंदी", "hashtags": ["a"], "scenes": [scene(visual=next(answers), photo_query="")] + [scene(visual=good)] * 5}
+            if len(gemini.prompts) < 3:
+                answer["scenes"] = [scene()] * 6
+        return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}
+
+    monkeypatch.setattr(writer, "request_json", api)
+    script = writer.write_script("backend", CONFIG["slots"]["backend"], CONFIG, History(tmp_path / "h.json"), BANK)
+    assert script.caption == "English text\n\nहिंदी"
+    assert all(s.visual for s in script.scenes) and script.source_title == "DNS"
+    assert "fanout: 4-6 items" in gemini.prompts[-1] and "only for a scene about an everyday comparison" in gemini.prompts[-1]
+
+
+def test_two_characters_and_name_plate_draw():
+    canvas = cairo.ImageSurface(cairo.FORMAT_ARGB32, art.W, art.H)
+    for i, name in enumerate(FIGURES):
+        s = Scene(**scene(subject=name, partner=FIGURES[i - 1], tag="हनुमान", backdrop=BACKDROPS[i % len(BACKDROPS)]))
+        painter = render.ScenePainter(render.SceneJob(s, 1, 30, (), i, "T", "@h", None, False, Path("x.mp4")))
+        for n in (0, 15, 29):
+            painter.frame(cairo.Context(canvas), n)
+    odd = Scene(**scene(partner="helicopter", tag="a name that is much too long to fit"))
+    assert odd.partner == "none" and odd.tag == ""
+
+
+def test_running_series_gets_a_cast_once(monkeypatch, tmp_path):
+    gemini = FakeGemini(monkeypatch)
+    gemini.cast = []  # as planned by the earlier version
+    history = History(tmp_path / "h.json")
+    gemini_list = lambda: sum(p.startswith("List the cast") for p in gemini.prompts)
+    first = next_episode(history)
+    first.series["plan"].pop("cast")
+    second, third = next_episode(history), next_episode(history)
+    assert [s.series["episode"] for s in (second, third)] == [2, 3] and gemini.plans == 1
+    assert gemini_list() == 2 and "plan" not in third.series
+    assert "Rama: blue skin, golden crown" in gemini.prompts[-1] and "ten_headed_king: Ravana only" in gemini.prompts[-1]
+
+
+def test_cast_failure_does_not_stop_the_episode(monkeypatch, tmp_path):
+    gemini = FakeGemini(monkeypatch)
+    gemini.cast = []
+    original = gemini.api
+
+    def api(method, url, **kw):
+        if "List the cast" in str(kw.get("json")):
+            raise http.ApiError("busy")
+        return original(method, url, **kw)
+
+    monkeypatch.setattr(writer, "request_json", api)
+    assert next_episode(History(tmp_path / "h.json")).series["episode"] == 1

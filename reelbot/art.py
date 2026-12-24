@@ -206,7 +206,7 @@ def far_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
     elif backdrop == "palace":
         for x in (40, 330, 750, 1040):
             _shrine(c, x, GROUND, 170, rng.uniform(420, 540))
-    elif backdrop == "forest":
+    elif backdrop in ("forest", "river"):
         for _ in range(26):
             _tree(c, rng.uniform(-PAD, W + PAD), GROUND + 30, rng.uniform(380, 620))
     elif backdrop == "space":
@@ -242,6 +242,15 @@ def far_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
             c.rectangle(-PAD, y, LW, 20)
             c.fill()
         glow(c, W / 2, 780, 800, p.light, .5)
+    elif backdrop == "court":
+        for x in range(-60, W + PAD, 200):  # arches along the back wall
+            c.rectangle(x, 520, 40, GROUND)
+            c.fill()
+            c.set_line_width(26)
+            c.arc(x + 120, 560, 87, math.pi, 0)
+            c.stroke()
+        c.rectangle(-PAD, 420, LW, 60)
+        c.fill()
     elif backdrop == "circuit":
         c.set_source_rgba(*p.accent, .16)
         _circuit(c, rng, 46, 5)
@@ -290,6 +299,23 @@ def mid_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
             polygon(c, [(x, GROUND - h), (x + 140, GROUND - h + 40), (x + 85, GROUND - h + 62), (x + 140, GROUND - h + 90),
                         (x, GROUND - h + 120)])
         _ridge(c, rng, GROUND + 60, 90, .5)
+    elif backdrop == "court":
+        for x in (-10, 1090):  # carved pillars framing the hall
+            c.rectangle(x - 62, 100, 124, H)
+            c.fill()
+            for y, w in ((210, 190), (250, 160), (1130, 160), (1175, 190)):
+                rounded(c, x - w / 2, y, w, 30, 10)
+                c.fill()
+        c.move_to(-PAD, 60)
+        for k in range(7):
+            x = -PAD + k * 190
+            c.curve_to(x + 40, 260, x + 150, 260, x + 190, 60)
+        c.line_to(W + PAD, -PAD)
+        c.line_to(-PAD, -PAD)
+        c.fill()
+    elif backdrop == "river":
+        for x in (-70, 40, 1010, 1130):
+            _tree(c, x, GROUND + 30, rng.uniform(620, 880))
     elif backdrop == "circuit":
         c.set_source_rgba(*p.accent, .34)
         _circuit(c, rng, 16, 7)
@@ -302,7 +328,7 @@ def mid_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurfa
 
 def ground_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSurface:
     s, c = surface()
-    if backdrop == "ocean":
+    if backdrop in ("ocean", "river"):
         g = cairo.LinearGradient(0, GROUND - 60, 0, H)
         for stop, color in ((0, p.middle), (.25, p.far), (1, p.ink)):
             g.add_color_stop_rgb(stop, *color)
@@ -316,7 +342,7 @@ def ground_layer(p: Palette, backdrop: str, rng: random.Random) -> cairo.ImageSu
         c.fill()
         return s
     c.set_source_rgb(*p.ink)
-    if backdrop in ("library", "palace", "circuit", "datacenter"):
+    if backdrop in ("library", "palace", "court", "circuit", "datacenter"):
         c.rectangle(-PAD, GROUND - 6, LW, H)
         c.fill()
         return s
@@ -761,6 +787,430 @@ def _cubes(c: cairo.Context, t: float, u: float) -> None:
         c.fill()
 
 
+def _princess(c: cairo.Context, t: float, u: float) -> None:
+    sway = 7 * math.sin(t * 1.8)
+    c.move_to(-46, -350)
+    c.curve_to(-70, -220, -120 + sway, -90, -138 + sway, -4)
+    c.curve_to(-60, 8, 70, 8, 150 + sway, -4)
+    c.curve_to(110, -110, 66, -220, 46, -350)
+    c.close_path()
+    c.fill()
+    _torso(c, (0, -330), (0, -540), 58, 38)
+    c.move_to(-34, -625)  # veil falling behind her
+    c.curve_to(-110, -560, -120 + sway, -380, -150 + sway * 2, -190)
+    c.curve_to(-100, -200, -70, -330, -40, -470)
+    c.close_path()
+    c.fill()
+    c.save()
+    c.translate(4, -598)
+    c.scale(.84, 1)
+    disc(c, 0, 0, 38)
+    c.restore()
+    disc(c, -30, -622, 27)
+    polygon(c, [(-6, -634), (10, -668), (26, -632)])
+    limb(c, [(-52, -508), (-88, -420), (-40, -356)], 34, 20)
+    limb(c, [(52, -508), (110, -430), (140, -500 + sway)], 34, 20)
+    for a in (-50, -25, 0, 25, 50):
+        c.save()
+        c.translate(142, -508 + sway)
+        c.rotate(math.radians(a))
+        c.move_to(0, 6)
+        c.curve_to(-15, -20, -9, -46, 0, -58)
+        c.curve_to(9, -46, 15, -20, 0, 6)
+        c.fill()
+        c.restore()
+
+
+def _ten_headed_king(c: cairo.Context, t: float, u: float) -> None:
+    breathe = 4 * math.sin(t * 1.8)
+    _cape(c, -10, -556, t, 420)
+    limb(c, [(-34, -330), (-96, -170), (-112, -4), (-156, -2)], 76, 32)
+    limb(c, [(34, -330), (104, -175), (112, -4), (166, -2)], 76, 32)
+    _skirt(c, (0, -330), ((-92, -190), (96, -195)), math.sin(t * 3) * 5)
+    for k in range(4):  # many arms, each with a weapon
+        for side in (-1, 1):
+            a = math.radians(-58 + k * 32 + 4 * math.sin(t * 1.6 + k))
+            elbow = (side * (90 + 100 * math.cos(a)), -520 + 100 * math.sin(a))
+            hand = (elbow[0] + side * 86 * math.cos(a - .55), elbow[1] + 86 * math.sin(a - .55))
+            limb(c, [(side * 70, -522), elbow, hand], 40, 22)
+            stroke(c, [(hand[0] - side * 14, hand[1] + 44), (hand[0] + side * 44, hand[1] - 120)], 9)
+    _torso(c, (0, -330), (0, -575 - breathe), 104, 58)
+    for k in (4, 3, 2, 1):
+        for side in ((-1, 1) if k < 4 else (-1, 1)):
+            c.save()
+            c.translate(side * (14 + k * 62), -636 - breathe + k * 9)
+            c.scale(.84 - k * .06, .84 - k * .06)
+            _head(c, 0, 0, True)
+            c.restore()
+    _head(c, 0, -650 - breathe, True)
+
+
+def _mace(c: cairo.Context, hand: Point, angle: float) -> None:
+    c.save()
+    c.translate(*hand)
+    c.rotate(angle)
+    stroke(c, [(0, 60), (0, -170)], 16)
+    disc(c, 0, -206, 58)
+    disc(c, 0, -270, 16)
+    c.restore()
+
+
+def _monkey_warrior(c: cairo.Context, t: float, u: float) -> None:
+    c.set_line_width(24)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.move_to(-26, -318)
+    c.curve_to(-230, -230, -330 + 14 * math.sin(t * 2), -470, -200, -640 + 26 * math.sin(t * 2.2))
+    c.curve_to(-160, -690, -110, -650, -140, -610)
+    c.stroke()
+    limb(c, [(-28, -326), (-120, -180), (-104, -4), (-156, -2)], 74, 30)
+    limb(c, [(28, -326), (128, -190), (112, -4), (170, -2)], 74, 30)
+    _skirt(c, (0, -326), ((-108, -200), (116, -205)), math.sin(t * 3) * 6)
+    _torso(c, (0, -326), (4, -548), 100, 52)
+    x, y = 14, -612 + 3 * math.sin(t * 2)
+    _head(c, x, y, True)
+    disc(c, x + 34, y + 16, 25)  # muzzle
+    disc(c, x - 40, y, 17)
+    limb(c, [(-82, -512), (-150, -420), (-96, -340)], 50, 32)
+    limb(c, [(84, -512), (176, -450), (190, -560)], 50, 32)
+    _mace(c, (190, -566), .12 + .05 * math.sin(t * 2))
+
+
+def _demon(c: cairo.Context, t: float, u: float) -> None:
+    heave = 6 * math.sin(t * 2)
+    limb(c, [(-50, -340), (-130, -170), (-130, -6), (-190, -2)], 104, 46)
+    limb(c, [(50, -340), (136, -170), (130, -6), (196, -2)], 104, 46)
+    _skirt(c, (0, -340), ((-120, -190), (124, -190)), math.sin(t * 3) * 5)
+    _torso(c, (0, -330), (0, -580 + heave), 140, 84)
+    y = -650 + heave
+    for k in range(9):  # wild hair
+        a = math.radians(150 + k * 30)
+        polygon(c, [(40 * math.cos(a + .35), y + 40 * math.sin(a + .35)), (104 * math.cos(a), y + 104 * math.sin(a) + 5 * math.sin(t * 4 + k)),
+                    (40 * math.cos(a - .35), y + 40 * math.sin(a - .35))])
+    disc(c, 0, y, 60)
+    for side in (-1, 1):
+        c.move_to(side * 30, y - 44)
+        c.curve_to(side * 90, y - 60, side * 120, y - 110, side * 92, y - 168)
+        c.curve_to(side * 84, y - 116, side * 60, y - 92, side * 8, y - 66)
+        c.fill()
+    limb(c, [(-118, -540), (-220, -420), (-190, -290)], 70, 44)
+    limb(c, [(118, -540), (240, -480), (236, -620 + heave)], 70, 44)
+    limb(c, [(222, -560 + heave), (300, -880 + heave)], 26, 78)
+
+
+def _flute_player(c: cairo.Context, t: float, u: float) -> None:
+    sway = 5 * math.sin(t * 1.6)
+    limb(c, [(-10, -330), (-26, -170), (-30, -4), (-76, -2)], 60, 26)
+    limb(c, [(18, -330), (44, -190), (-14, -60), (-44, -8)], 60, 24)  # the crossed leg
+    _skirt(c, (0, -330), ((-34, -200), (44, -205)), sway)
+    _torso(c, (0, -330), (6, -548), 72, 42)
+    _cape(c, -4, -540, t, 260)
+    _head(c, 14 + sway, -612, True, 10)
+    c.save()  # peacock feather
+    c.translate(-4 + sway, -690)
+    c.rotate(-.35 + .06 * math.sin(t * 2))
+    stroke(c, [(0, 0), (0, -70)], 6)
+    c.scale(.62, 1)
+    disc(c, 0, -104, 42)
+    c.restore()
+    limb(c, [(-58, -516), (-20, -460), (70 + sway, -578)], 36, 20)
+    limb(c, [(70, -516), (170, -500), (176 + sway, -590)], 36, 20)
+    stroke(c, [(34 + sway, -580), (280 + sway, -612)], 13)
+
+
+def _archer_resting(c: cairo.Context, t: float, u: float) -> None:
+    """A calm prince standing with his bow at his side."""
+    _cape(c, -6, -552, t, 380)
+    limb(c, [(-26, -330), (-54, -170), (-58, -4), (-104, -2)], 62, 26)
+    limb(c, [(26, -330), (58, -170), (58, -4), (106, -2)], 62, 26)
+    _skirt(c, (0, -330), ((-58, -190), (62, -192)), math.sin(t * 2.4) * 5)
+    _torso(c, (0, -330), (0, -558 + math.sin(t * 2) * 3), 80, 44)
+    _head(c, 4, -622, True, 14)
+    for k in range(3):  # quiver
+        stroke(c, [(-60 - k * 15, -500), (-104 - k * 17, -668 + k * 9)], 7)
+    limb(c, [(-70, -524), (-116, -420), (-70, -340)], 40, 26)
+    limb(c, [(72, -524), (140, -430), (170, -400)], 40, 26)
+    c.set_line_width(14)
+    c.move_to(150, -780)
+    c.curve_to(238, -640, 238, -200, 150, -40)
+    c.stroke()
+    stroke(c, [(150, -780), (150, -40)], 3)
+
+
+def _legs(c: cairo.Context, t: float, xs: Sequence[float], top: float, width: float, stride: float) -> None:
+    """Four galloping or walking legs."""
+    for k, x in enumerate(xs):
+        a = math.sin(t * 7 + k * 1.7) * stride
+        limb(c, [(x, top), (x + a * .5, top / 2), (x + a, -4)], width, width * .42)
+
+
+def _horse(c: cairo.Context, t: float, x: float) -> None:
+    c.save()
+    c.translate(x, 9 * math.sin(t * 7))
+    _legs(c, t, (-100, -70, 74, 104), -190, 36, 62)
+    c.save()
+    c.scale(1, .5)
+    disc(c, 0, -440, 138)
+    c.restore()
+    limb(c, [(92, -240), (168, -350), (190, -392)], 96, 58)
+    limb(c, [(186, -388), (262, -336)], 58, 34)
+    polygon(c, [(170, -410), (182, -458), (204, -412)])
+    for k in range(5):  # mane
+        polygon(c, [(92 + k * 20, -300 - k * 26), (40 + k * 18, -318 - k * 27 + 8 * math.sin(t * 6 + k)), (110 + k * 20, -330 - k * 24)])
+    c.move_to(-128, -250)
+    c.curve_to(-210, -260, -236, -170 + 18 * math.sin(t * 6), -216, -100)
+    c.curve_to(-196, -170, -170, -200, -120, -200)
+    c.fill()
+    c.restore()
+
+
+def _chariot(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(-90 + 120 * u, 0)
+    c.scale(.76, .76)
+    _horse(c, t + .3, 250)
+    _horse(c, t, 330)
+    stroke(c, [(-90, -170), (200, -230)], 12)
+    c.move_to(-380, -190)
+    c.curve_to(-370, -330, -330, -360, -300, -330)
+    c.curve_to(-250, -250, -150, -240, -70, -330)
+    c.line_to(-80, -140)
+    c.line_to(-350, -140)
+    c.fill()
+    c.set_line_width(20)
+    c.arc(-215, -116, 104, 0, math.tau)
+    c.stroke()
+    for k in range(8):
+        a = t * 5 + k * math.pi / 4
+        stroke(c, [(-215, -116), (-215 + 100 * math.cos(a), -116 + 100 * math.sin(a))], 9)
+    stroke(c, [(-352, -300), (-352, -800)], 11)
+    wave = 16 * math.sin(t * 5)
+    polygon(c, [(-352, -800), (-500, -770 + wave), (-440, -740), (-500, -700 + wave), (-352, -690)])
+    c.save()
+    c.translate(-200, -170)
+    c.scale(.62, .62)
+    _archer(c, t, .5)
+    c.restore()
+    c.restore()
+
+
+def _deer(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(-30, 0)
+    c.scale(1.25, 1.25)
+    for x, w in ((-104, 26), (-78, 24), (76, 24), (100, 26)):
+        limb(c, [(x, -200), (x + 5, -100), (x, -3)], w, 11)
+    c.save()
+    c.scale(1, .46)
+    disc(c, 0, -500, 132)
+    c.restore()
+    nod = 8 * math.sin(t * 1.4)
+    limb(c, [(98, -240), (146, -340), (160, -400 + nod)], 76, 42)
+    limb(c, [(156, -402 + nod), (222, -378 + nod)], 46, 25)
+    polygon(c, [(144, -418 + nod), (106, -446 + nod), (154, -440 + nod)])
+    for side in (-1, 1):
+        x = 158 + side * 9
+        stroke(c, [(x, -420 + nod), (x + side * 32, -490 + nod), (x + side * 24, -570 + nod)], 9)
+        stroke(c, [(x + side * 24, -474 + nod), (x + side * 66, -524 + nod)], 8)
+        stroke(c, [(x + side * 30, -522 + nod), (x + side * 60, -584 + nod)], 7)
+    polygon(c, [(-126, -262), (-166, -282), (-134, -224)])
+    _erase(c)
+    for k in range(9):
+        disc(c, -80 + (k % 5) * 38, -262 + (k // 5) * 34 + (k % 2) * 10, 8)
+    c.restore()
+
+
+def _eagle(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(-60 + 120 * u, -520 - 40 * math.sin(t * 1.3))
+    flap = math.sin(t * 3.4)
+    for side in (-1, 1):
+        tip = -190 * flap - 90
+        c.move_to(side * 30, -40)
+        c.curve_to(side * 160, -150 - 60 * flap, side * 330, tip - 40, side * 470, tip)
+        for k in range(6):
+            x = 440 - k * 72
+            c.line_to(side * x, tip * (1 - k * .15) + 74 + k * 9)
+            c.line_to(side * (x - 26), tip * (1 - k * .16) + 34 + k * 9)
+        c.line_to(side * 24, 80)
+        c.close_path()
+        c.fill()
+    limb(c, [(0, -60), (0, 120)], 110, 66)
+    polygon(c, [(-30, 110), (-76, 240), (-24, 214), (0, 256), (24, 214), (76, 240), (30, 110)])
+    disc(c, 10, -112, 44)
+    c.move_to(38, -136)
+    c.curve_to(92, -136, 98, -100, 82, -72)
+    c.curve_to(70, -92, 56, -96, 34, -90)
+    c.fill()
+    c.restore()
+
+
+def _elephant(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(-70 + 60 * u, 0)
+    for k, x in enumerate((-190, -110, 70, 150)):
+        limb(c, [(x, -260), (x + 9 * math.sin(t * 2.2 + k * 1.6), -8)], 104, 84)
+    c.save()
+    c.scale(1, .72)
+    disc(c, -20, -500, 232)
+    c.restore()
+    disc(c, 212, -470, 118)
+    ear = 12 * math.sin(t * 2.4)
+    c.save()
+    c.translate(140, -450)
+    c.scale(.72 + ear / 90, 1)
+    disc(c, 0, 0, 118)
+    c.restore()
+    curl = 22 * math.sin(t * 1.6)
+    limb(c, [(290, -470), (352, -350), (346, -210), (380 + curl, -120), (430 + curl, -140)], 84, 26)
+    c.move_to(286, -400)
+    c.curve_to(350, -340, 420, -350, 456, -410)
+    c.curve_to(410, -380, 350, -390, 300, -430)
+    c.fill()
+    limb(c, [(-240, -400), (-276, -280), (-268 + ear, -200)], 18, 9)
+    polygon(c, [(-130, -490), (-120, -590), (80, -590), (92, -490)])  # howdah
+    for x in (-110, 70):
+        stroke(c, [(x, -590), (x, -700)], 10)
+    c.move_to(-150, -696)
+    c.curve_to(-100, -800, 60, -800, 110, -696)
+    c.close_path()
+    c.fill()
+    c.restore()
+
+
+def _serpent(c: cairo.Context, t: float, u: float) -> None:
+    for y, w in ((-50, 330), (-130, 270), (-206, 206)):
+        rounded(c, -w, y - 40, w * 2, 86, 43)
+        c.fill()
+    for k in (-2, 2, -1, 1, 0):  # hoods
+        sway = 12 * math.sin(t * 1.8 + k)
+        x, y = k * 128 + sway, -640 + abs(k) * 76
+        limb(c, [(k * 36, -220), (k * 90, -400), (x, y + 60)], 84, 62)
+        c.move_to(x, y + 130)
+        c.curve_to(x - 104, y + 60, x - 92, y - 60, x, y - 84)
+        c.curve_to(x + 92, y - 60, x + 104, y + 60, x, y + 130)
+        c.fill()
+    _erase(c)
+    for k in range(-2, 3):
+        x, y = k * 128 + 12 * math.sin(t * 1.8 + k), -640 + abs(k) * 76
+        disc(c, x - 20, y - 26, 8)
+        disc(c, x + 20, y - 26, 8)
+
+
+def _bridge(c: cairo.Context, t: float, u: float) -> None:
+    built = .35 + .65 * min(1, u * 1.4)
+    rng = random.Random(2)
+    x = -640.0
+    while x < -640 + 1280 * built:
+        w = rng.uniform(56, 104)
+        y = -120 + 34 * math.sin((x + 640) / 1280 * math.pi) * -1 + rng.uniform(-9, 9)
+        rounded(c, x, y, w - 5, 190, 18)
+        c.fill()
+        if x + 640 < 1280 * built - 150 and rng.random() < .75:  # the army crossing
+            bob = 6 * math.sin(t * 5 + x)
+            disc(c, x + w / 2, y - 88 + bob, 19)
+            rounded(c, x + w / 2 - 22, y - 68 + bob, 44, 74, 18)
+            c.fill()
+            if rng.random() < .5:
+                stroke(c, [(x + w / 2 + 22, y - 10), (x + w / 2 + 22, y - 180 + bob)], 5)
+        x += w
+
+
+def _hut(c: cairo.Context, t: float, u: float) -> None:
+    c.rectangle(-210, -290, 420, 290)
+    c.fill()
+    c.move_to(-320, -262)
+    c.curve_to(-180, -350, -80, -480, 0, -600)
+    c.curve_to(80, -480, 180, -350, 320, -262)
+    c.close_path()
+    c.fill()
+    _erase(c)
+    rounded(c, -66, -200, 132, 202, 60)
+    c.fill()
+    for k in range(1, 6):
+        c.set_line_width(5)
+        c.move_to(-300 + k * 50, -262 - k * 56)
+        c.line_to(300 - k * 50, -262 - k * 56)
+        c.stroke()
+
+
+def _bow(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(0, -400 + 14 * math.sin(t * 1.5))
+    c.rotate(-.32)
+    c.set_line_width(34)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.move_to(-60, -390)
+    c.curve_to(40, -330, 170, -190, 110, 0)
+    c.curve_to(170, 190, 40, 330, -60, 390)
+    c.stroke()
+    rounded(c, 84, -70, 52, 140, 20)
+    c.fill()
+    stroke(c, [(-60, -390), (-60, 390)], 6)
+    stroke(c, [(-110, 0), (290, 0)], 13)
+    polygon(c, [(280, -34), (366, 0), (280, 34)])
+    for k in range(3):
+        polygon(c, [(-116 + k * 26, 0), (-150 + k * 26, -34), (-128 + k * 26, -34), (-94 + k * 26, 0),
+                    (-128 + k * 26, 34), (-150 + k * 26, 34)])
+    c.restore()
+
+
+def _trident(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.translate(0, 10 * math.sin(t * 1.5))
+    stroke(c, [(0, -10), (0, -640)], 24)
+    polygon(c, [(-30, -600), (0, -850), (30, -600)])
+    for side in (-1, 1):
+        c.move_to(0, -570)
+        c.curve_to(side * 130, -570, side * 170, -650, side * 128, -800)
+        c.curve_to(side * 110, -690, side * 90, -640, 0, -626)
+        c.fill()
+    rounded(c, -46, -600, 92, 34, 14)
+    c.fill()
+    polygon(c, [(-74, -480), (74, -480), (12, -420), (74, -360), (-74, -360), (-12, -420)])  # damaru drum
+    limb(c, [(14, -420), (90 + 12 * math.sin(t * 4), -350)], 8, 8)
+    c.restore()
+
+
+def _cradle(c: cairo.Context, t: float, u: float) -> None:
+    c.save()
+    c.rotate(.05 * math.sin(t * 1.8))
+    c.move_to(-280, -280)
+    c.curve_to(-250, -90, 250, -90, 280, -280)
+    c.curve_to(150, -240, -150, -240, -280, -280)
+    c.fill()
+    disc(c, -110, -294, 54)
+    c.move_to(-90, -262)
+    c.curve_to(0, -340, 160, -330, 220, -262)
+    c.fill()
+    for side in (-1, 1):
+        stroke(c, [(side * 270, -280), (0, -760)], 7)
+    c.restore()
+    c.move_to(-260, -30)
+    c.curve_to(-120, 14, 120, 14, 260, -30)
+    c.set_line_width(24)
+    c.stroke()
+    for side in (-1, 1):
+        stroke(c, [(side * 170, -14), (side * 130, -140)], 20)
+    for k in range(8):  # guiding star
+        a, r = k * math.pi / 4, (70 if k % 2 == 0 else 34) * (1 + .12 * math.sin(t * 3))
+        limb(c, [(0, -800), (r * math.cos(a), -800 + r * math.sin(a))], 16, 2)
+
+
+def _lamp(c: cairo.Context, t: float, u: float) -> None:
+    c.move_to(-230, -190)
+    c.curve_to(-190, -30, 190, -30, 230, -190)
+    c.curve_to(262, -206, 300, -214, 320, -240)
+    c.curve_to(240, -236, -160, -236, -230, -190)
+    c.fill()
+    polygon(c, [(-60, -70), (60, -70), (110, -4), (-110, -4)])
+    lick = 22 * math.sin(t * 6)
+    c.move_to(-54, -230)
+    c.curve_to(-110, -350, -20 + lick, -420, 10 + lick, -560)
+    c.curve_to(50 + lick, -430, 110, -350, 54, -230)
+    c.close_path()
+    c.fill()
+
+
 def _erase(c: cairo.Context) -> None:
     c.set_operator(cairo.OPERATOR_DEST_OUT)
 
@@ -972,6 +1422,10 @@ SUBJECT_ART: dict[str, Callable[[cairo.Context, float, float], None]] = {
     "clock": _clock, "controller": _controller, "clapperboard": _clapperboard, "television": _television, "eye": _eye,
     "flame": _flame, "magnifier": _magnifier, "lightning": _lightning, "letter": _letter, "cubes": _cubes,
     "laptop": _laptop, "code": _code, "server": _server, "robot": _robot, "chip": _chip, "cloud": _cloud,
+    "princess": _princess, "ten_headed_king": _ten_headed_king, "monkey_warrior": _monkey_warrior, "demon": _demon,
+    "flute_player": _flute_player, "archer_resting": _archer_resting, "chariot": _chariot, "deer": _deer, "eagle": _eagle,
+    "elephant": _elephant, "serpent": _serpent, "bridge": _bridge, "hut": _hut, "bow": _bow, "trident": _trident,
+    "cradle": _cradle, "lamp": _lamp,
     "network": _network, "database": _database, "lock": _lock, "loop": _loop,
 }
 GLOWING = {"flame", "lightning"}

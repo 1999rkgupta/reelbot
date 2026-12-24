@@ -16,6 +16,7 @@ from .models import Scene
 log = logging.getLogger(__name__)
 MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
 STYLE = ("Cinematic painterly illustration, dramatic light, rich colour, vertical composition, main subject in the upper half, "
+         "dignified and respectful, figures seen from a distance, from behind or in silhouette, no close-up faces, correct anatomy, "
          "original design, no text, no logos, no watermark. ")
 
 

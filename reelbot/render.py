@@ -16,8 +16,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from . import art
-from .models import Scene, Script
+from .diagrams import Diagram
+from .models import FIGURES, Scene, Script
 from .music import mix
+from .pixels import to_cairo, wrap
 from .voice import RATE
 
 FPS = 30
@@ -25,6 +27,7 @@ FONTS = Path(__file__).parent.parent / "fonts"
 CAPTION_FONT, TITLE_FONT = str(FONTS / "Mukta_800ExtraBold.ttf"), str(FONTS / "RozhaOne_400Regular.ttf")
 LEAD, GAP, OUTRO = 0.25, 0.28, 1.6
 CAPTION_Y = 1330
+WIDE = {"eagle": .56, "elephant": .54, "serpent": .6, "ten_headed_king": .7, "demon": .72}  # size when two share a scene
 
 
 @dataclass(frozen=True)
@@ -69,36 +72,16 @@ def make_cues(text: str, lead: float, speech: float) -> tuple[Cue, ...]:
     return tuple(Cue(tuple(words[i] for i in g), tuple(starts[i] for i in g), end) for g, end in zip(groups, ends))
 
 
-def _to_cairo(image: Image.Image) -> cairo.ImageSurface:
-    pixels = np.asarray(image.convert("RGBA"), np.uint16)
-    alpha = pixels[..., 3:4]
-    data = np.concatenate([pixels[..., 2::-1] * alpha // 255, alpha], 2).astype(np.uint8).copy()
-    return cairo.ImageSurface.create_for_data(
-        memoryview(data.reshape(-1)), cairo.FORMAT_ARGB32, image.width, image.height, image.width * 4)
-
-
-def _wrap(draw: ImageDraw.ImageDraw, words: tuple[str, ...], font: ImageFont.FreeTypeFont, width: int) -> list[list[int]]:
-    space, lines, used = draw.textlength(" ", font), [[]], 0.0
-    for i, word in enumerate(words):
-        size = draw.textlength(word, font)
-        if lines[-1] and used + size > width:
-            lines.append([])
-            used = 0
-        lines[-1].append(i)
-        used += size + space
-    return lines
-
-
 @lru_cache(maxsize=64)
 def _text(words: tuple[str, ...], active: int, accent: tuple[int, int, int], font_path: str, size: int,
           leading: float) -> cairo.ImageSurface:
     width = 920
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     font = ImageFont.truetype(font_path, size)
-    while (max(probe.textlength(w, font) for w in words) > width or len(_wrap(probe, words, font, width)) > 3) and size > 30:
+    while (max(probe.textlength(w, font) for w in words) > width or len(wrap(probe, words, font, width)) > 3) and size > 30:
         size -= 4
         font = ImageFont.truetype(font_path, size)
-    lines = _wrap(probe, words, font, width)
+    lines = wrap(probe, words, font, width)
     step = int(size * leading)
     canvas = Image.new("RGBA", (1000, step * len(lines) + size))
     draw, space = ImageDraw.Draw(canvas), probe.textlength(" ", font)
@@ -108,7 +91,18 @@ def _text(words: tuple[str, ...], active: int, accent: tuple[int, int, int], fon
             draw.text((x, 20 + row * step), words[i], font=font, fill=(*(accent if i == active else (255, 255, 255)), 255),
                       stroke_width=max(4, size // 12), stroke_fill=(8, 6, 14, 255))
             x += probe.textlength(words[i], font) + space
-    return _to_cairo(canvas)
+    return to_cairo(canvas)
+
+
+@lru_cache(maxsize=8)
+def _plate(text: str, accent: tuple[int, int, int]) -> cairo.ImageSurface:
+    font = ImageFont.truetype(CAPTION_FONT, 58)
+    width = round(font.getlength(text)) + 84
+    canvas = Image.new("RGBA", (width, 100))
+    draw = ImageDraw.Draw(canvas)
+    draw.rounded_rectangle((2, 2, width - 3, 97), 48, fill=(10, 7, 18, 215), outline=(*accent, 255), width=4)
+    draw.text((42, 9), text, font=font, fill=(*accent, 255))
+    return to_cairo(canvas)
 
 
 def _paint_text(ctx: cairo.Context, image: cairo.ImageSurface, y: float, alpha: float = 1, scale: float = 1) -> None:
@@ -136,7 +130,12 @@ class ScenePainter:
         self.particles = [(rng.uniform(0, art.W), rng.uniform(0, art.H), rng.uniform(1.5, 5.5), rng.uniform(25, 95),
                            rng.uniform(0, 6)) for _ in range(55)]
         self.photo = self._load(job.image) if job.image else None
-        if self.photo is None:
+        self.diagram = None
+        if self.photo is None and job.scene.visual:
+            top = 590 if job.index == 0 else 250  # the first scene also carries the title
+            self.diagram = Diagram(job.scene.visual, self.palette, job.frames / FPS, top, CAPTION_Y - 50)
+            self.layers = [(art.sky(self.palette, "library", rng, self.sun), .15), (art.far_layer(self.palette, "circuit", rng), .5)]
+        elif self.photo is None:
             name = job.scene.backdrop
             self.layers = [(art.sky(self.palette, name, rng, self.sun), .15), (art.far_layer(self.palette, name, rng), .4),
                            (art.mid_layer(self.palette, name, rng), .7)]
@@ -150,7 +149,7 @@ class ScenePainter:
             resized = image.convert("RGB").resize((math.ceil(image.width * scale), math.ceil(image.height * scale)),
                                                  Image.Resampling.LANCZOS)
         left, top = (resized.width - art.LW) // 2, (resized.height - art.LH) // 2
-        return _to_cairo(resized.crop((left, top, left + art.LW, top + art.LH)))
+        return to_cairo(resized.crop((left, top, left + art.LW, top + art.LH)))
 
     def _shade(self) -> cairo.LinearGradient:
         """Darkens the top and bottom so text is always readable."""
@@ -165,25 +164,48 @@ class ScenePainter:
         pan = self.direction * (u - .5) * 2
         if self.photo:
             self._layer(ctx, self.photo, 1.02 + .12 * u, pan * 45)
+        elif self.diagram:
+            for layer, depth in self.layers:
+                self._layer(ctx, layer, 1 + .1 * u * depth, pan * 50 * depth)
+            ctx.set_source_rgba(*self.palette.ink, .5)
+            ctx.paint()
+            ctx.set_source(self.shade)
+            ctx.paint()
+            self.diagram.frame(ctx, t)
         else:
             for layer, depth in self.layers:
                 self._layer(ctx, layer, 1 + .1 * u * depth, pan * 50 * depth)
-            if self.job.scene.backdrop == "ocean":
+            if self.job.scene.backdrop in ("ocean", "river"):
                 self._layer(ctx, self.ground, 1, 0)
                 self._waves(ctx, t)
             ctx.save()
             ctx.translate(art.W / 2 + pan * 40, art.GROUND + 6)
             ctx.scale(.95 + .1 * u, .95 + .1 * u)
-            art.subject(ctx, self.job.scene.subject, self.palette, t, u)
+            self._characters(ctx, t, u)
             ctx.restore()
-            if self.job.scene.backdrop != "ocean":
+            if self.job.scene.backdrop not in ("ocean", "river"):
                 self._layer(ctx, self.ground, 1 + .1 * u, pan * 55)
-        self._particles(ctx, t)
-        ctx.set_source(self.shade)
-        ctx.paint()
+        if not self.diagram:
+            self._particles(ctx, t)
+            ctx.set_source(self.shade)
+            ctx.paint()
         self._titles(ctx, t)
         self._caption(ctx, t)
+        self._tag(ctx, t)
         self._cut(ctx, n)
+
+    def _characters(self, ctx: cairo.Context, t: float, u: float) -> None:
+        subject, partner = self.job.scene.subject, self.job.scene.partner
+        if partner == "none" or subject not in FIGURES:
+            art.subject(ctx, subject, self.palette, t, u)
+            return
+        for name, side, delay in ((subject, -1, 0), (partner, 1, .8)):
+            ctx.save()
+            ctx.translate(side * (290 - 40 * _ease(t / .8)), 0)
+            size = WIDE.get(name, .74)
+            ctx.scale(-side * size, size)  # both are drawn facing right, so the one on the right is mirrored
+            art.subject(ctx, name, self.palette, t + delay, u)
+            ctx.restore()
 
     @staticmethod
     def _layer(ctx: cairo.Context, layer: cairo.ImageSurface, zoom: float, dx: float) -> None:
@@ -224,10 +246,10 @@ class ScenePainter:
             image = _text(tuple(job.title.split()), -1, self.accent, TITLE_FONT, 128, 1.08)
             _paint_text(ctx, image, 250 + 40 * (1 - _ease(t / .4)), 1, .9 + .1 * _ease(t / .4))
         if job.last:
-            appear = t - (job.frames / FPS - OUTRO)
+            appear = t - (job.frames / FPS - OUTRO) - .25  # after the last caption has gone
             if appear > 0:
                 image = _text((job.handle,), 0, self.accent, CAPTION_FONT, 76, 1.2)
-                _paint_text(ctx, image, 300, _ease(appear / .4))
+                _paint_text(ctx, image, CAPTION_Y, _ease(appear / .4))
 
     def _caption(self, ctx: cairo.Context, t: float) -> None:
         for cue in self.job.cues:
@@ -236,6 +258,13 @@ class ScenePainter:
                 pop = .86 + .14 * _ease((t - cue.starts[0]) / .13)
                 _paint_text(ctx, _text(cue.words, active, self.accent, CAPTION_FONT, 92, 1.12), CAPTION_Y, 1, pop)
                 return
+
+    def _tag(self, ctx: cairo.Context, t: float) -> None:
+        """Name of the person or place, on a small plate near the top."""
+        if not self.job.scene.tag or self.job.index == 0 or self.diagram:
+            return
+        image = _plate(self.job.scene.tag, self.accent)
+        _paint_text(ctx, image, 236 - 24 * (1 - _ease((t - .2) / .35)), _ease((t - .2) / .35))
 
     def _cut(self, ctx: cairo.Context, n: int) -> None:
         """A short flash in and dip out hides the cut. The very first frame stays clean, as it is the cover."""

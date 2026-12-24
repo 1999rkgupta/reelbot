@@ -27,6 +27,13 @@ def request_text(method: str, url: str, *, service: str, **kwargs: Any) -> str:
     return _request(method, url, service=service, **kwargs).content.decode("utf-8", "replace")
 
 
+def request_bytes(method: str, url: str, *, service: str, limit: int = 15_000_000, **kwargs: Any) -> bytes:
+    content = _request(method, url, service=service, **kwargs).content
+    if len(content) > limit:
+        raise ApiError(f"{service}: file is too large")
+    return content
+
+
 def _request(method: str, url: str, *, service: str, attempts: int = 4, timeout: int = 90, **kwargs: Any) -> requests.Response:
     problem = "no attempt made"
     for attempt in range(attempts):
