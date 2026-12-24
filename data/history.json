@@ -238,7 +238,7 @@
     "topic": "Ramayana, part 3: सीता स्वयंवर",
     "slot": "epic",
     "posts": {
-      "instagram": "6b2d4fd89b795f9a8db15035"
+      "instagram": "https://www.instagram.com/reel/DhVuQYwBZIr/"
     },
     "created": "2026-12-24T17:01:14+00:00",
     "series": {
@@ -356,9 +356,6 @@
         ]
       }
     },
-    "due": "2026-12-24T17:09:27+00:00",
-    "pending": {
-      "instagram": "6b2d4fd89b795f9a8db15035"
-    }
+    "due": "2026-12-24T17:09:27+00:00"
   }
 ]
