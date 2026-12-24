@@ -79,7 +79,7 @@
     "topic": "Ramayana, part 1: श्री राम जन्म",
     "slot": "epic",
     "posts": {
-      "instagram": "6b2cc1012880381f193cf157"
+      "instagram": "https://www.instagram.com/reel/DhUnQ7qhijk/"
     },
     "created": "2026-12-24T06:51:46+00:00",
     "series": {
@@ -163,35 +163,28 @@
         ]
       }
     },
-    "due": "2026-12-24T06:57:40+00:00",
-    "pending": {
-      "instagram": "6b2cc1012880381f193cf157"
-    }
+    "due": "2026-12-24T06:57:40+00:00"
   },
   {
     "topic": "The Legend of Zelda (film)",
     "slot": "trending",
     "posts": {
-      "instagram": "6b2cc16df4651c6202dde749"
+      "instagram": "https://www.instagram.com/reel/DhUtWebhl4W/"
     },
     "created": "2026-12-24T06:53:33+00:00",
-    "due": "2026-12-24T07:51:40+00:00",
-    "pending": {
-      "instagram": "6b2cc16df4651c6202dde749"
-    }
+    "due": "2026-12-24T07:51:40+00:00"
   },
   {
     "topic": "The accidental invention of Super Glue during wartime optical research",
     "slot": "story",
     "posts": {
-      "instagram": "6b2cc1d8cf4001168b5db70a",
+      "instagram": "https://www.instagram.com/reel/DhUzmRLzi1E/",
       "youtube": "6b2cc1daa67e7d5caa773d40"
     },
     "created": "2026-12-24T06:55:22+00:00",
     "youtube_at": "2026-12-24T14:50:29+00:00",
     "due": "2026-12-24T08:45:40+00:00",
     "pending": {
-      "instagram": "6b2cc1d8cf4001168b5db70a",
       "youtube": "6b2cc1daa67e7d5caa773d40"
     }
   },
@@ -199,24 +192,58 @@
     "topic": "How large language models generate text by predicting the next word, like completing a familiar sentence.",
     "slot": "ai",
     "posts": {
-      "instagram": "6b2cc29ea67e7d5caa777919"
+      "instagram": "https://www.instagram.com/reel/DhU5thDhVs9/"
     },
     "created": "2026-12-24T06:58:38+00:00",
-    "due": "2026-12-24T09:39:40+00:00",
-    "pending": {
-      "instagram": "6b2cc29ea67e7d5caa777919"
-    }
+    "due": "2026-12-24T09:39:40+00:00"
   },
   {
     "topic": "Why DOM Reflows Slow Down Frontend Performance and How to Avoid Them",
     "slot": "frontend",
     "posts": {
-      "instagram": "6b2cc364b187c1e57ca45da6"
+      "instagram": "https://www.instagram.com/reel/DhU_489BmBv/"
     },
     "created": "2026-12-24T07:01:57+00:00",
-    "due": "2026-12-24T10:33:40+00:00",
+    "due": "2026-12-24T10:33:40+00:00"
+  },
+  {
+    "topic": "Ramayana, part 2: ताड़का वध",
+    "slot": "epic",
+    "posts": {
+      "instagram": "6b2d145b2880381f19583a0d"
+    },
+    "created": "2026-12-24T12:47:23+00:00",
+    "series": {
+      "name": "Ramayana",
+      "episode": 2
+    },
+    "due": "2026-12-24T12:53:52+00:00",
     "pending": {
-      "instagram": "6b2cc364b187c1e57ca45da6"
+      "instagram": "6b2d145b2880381f19583a0d"
+    }
+  },
+  {
+    "topic": "How Tetris began without graphics",
+    "slot": "trending",
+    "posts": {
+      "instagram": "6b2d1605fbf01ead7312e84c"
+    },
+    "created": "2026-12-24T12:54:29+00:00",
+    "due": "2026-12-24T13:47:52+00:00",
+    "pending": {
+      "instagram": "6b2d1605fbf01ead7312e84c"
+    }
+  },
+  {
+    "topic": "The stormy summer that created Frankenstein",
+    "slot": "story",
+    "posts": {
+      "instagram": "6b2d1790f3f624c49fe12d65"
+    },
+    "created": "2026-12-24T13:01:07+00:00",
+    "due": "2026-12-24T14:41:52+00:00",
+    "pending": {
+      "instagram": "6b2d1790f3f624c49fe12d65"
     }
   }
 ]
